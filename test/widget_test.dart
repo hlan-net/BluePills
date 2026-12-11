@@ -11,6 +11,7 @@ import 'package:bluepills/models/frequency.dart';
 import 'package:bluepills/services/config_service.dart';
 import 'package:bluepills/services/sync_service.dart';
 import 'package:bluepills/models/app_config.dart';
+import 'package:bluepills/screens/add_stock_screen.dart';
 import 'package:bluepills/screens/medication_details_screen.dart';
 import 'package:bluepills/screens/medication_form_screen.dart';
 import 'package:bluepills/screens/medication_list_screen.dart';
@@ -538,5 +539,39 @@ void main() {
     expect(find.text('Edit Medication'), findsOneWidget);
     expect(find.widgetWithText(TextFormField, 'Ibuprofen'), findsOneWidget);
     expect(find.widgetWithText(TextFormField, '400mg'), findsOneWidget);
+  });
+
+  testWidgets('Add stock rejects negative amounts and stores valid ones', (
+    WidgetTester tester,
+  ) async {
+    final med = Medication(
+      id: 3,
+      name: 'Vitamin D',
+      dosage: '10ug',
+      quantity: 5,
+      frequency: Frequency.onceDaily,
+      reminderTime: DateTime(2025, 1, 1, 8),
+    );
+    when(mockDatabaseAdapter.updateMedication(any)).thenAnswer((_) async => 1);
+
+    await tester.pumpWidget(createTestWidget(AddStockScreen(medication: med)));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextFormField), '-20');
+    await tester.tap(find.byType(ElevatedButton));
+    await tester.pumpAndSettle();
+
+    verifyNever(mockDatabaseAdapter.updateMedication(any));
+    expect(find.text('Please enter a valid number'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField), '20');
+    await tester.tap(find.byType(ElevatedButton));
+    await tester.pumpAndSettle();
+
+    final updated =
+        verify(mockDatabaseAdapter.updateMedication(captureAny)).captured.single
+            as Medication;
+    expect(updated.quantity, 25);
+    expect(updated.needsSync, isTrue);
   });
 }

@@ -330,7 +330,8 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
             if (value == null || value.isEmpty) {
               return localizations.pleaseEnterTheQuantity;
             }
-            if (int.tryParse(value) == null) {
+            final quantity = int.tryParse(value);
+            if (quantity == null || quantity < 0) {
               return localizations.pleaseEnterAValidNumber;
             }
             return null;

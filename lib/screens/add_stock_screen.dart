@@ -69,7 +69,10 @@ class _AddStockScreenState extends State<AddStockScreen> {
                   if (value == null || value.isEmpty) {
                     return localizations.pleaseEnterTheQuantity;
                   }
-                  if (int.tryParse(value) == null) {
+                  // Stock can only be added here; a negative amount would
+                  // push the quantity below zero.
+                  final amount = int.tryParse(value);
+                  if (amount == null || amount <= 0) {
                     return localizations.pleaseEnterAValidNumber;
                   }
                   return null;
