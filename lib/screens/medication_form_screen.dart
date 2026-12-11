@@ -159,6 +159,11 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
               ? _selectedFrequencyPattern
               : null,
           reminderTime: _selectedReminderTime,
+          // Keep identity and sync metadata when editing. createdAt anchors
+          // every-N-days schedules, and remoteId links the remote record.
+          remoteId: widget.medication?.remoteId,
+          lastSynced: widget.medication?.lastSynced,
+          createdAt: widget.medication?.createdAt,
           expirationDate: _selectedExpirationDate,
           storageLocation: _storageLocationController.text.isNotEmpty
               ? _storageLocationController.text
