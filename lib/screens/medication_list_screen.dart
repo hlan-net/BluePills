@@ -32,6 +32,7 @@ class _MedicationListScreenState extends State<MedicationListScreen>
   bool _showOnlyExpiringSoon = false;
   bool _showOnlyExpired = false;
   bool _sortByExpiration = false;
+  bool _criticalStockBannerDismissed = false;
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
 
@@ -524,13 +525,14 @@ class _MedicationListScreenState extends State<MedicationListScreen>
     List<Medication> medications,
   ) {
     final displayMedications = _prepareDisplayMedications(medications);
-    final hasCriticalStock = displayMedications.any(
-      (med) => med.getDaysOfSupply() < 3,
-    );
+    final criticalStockCount = displayMedications
+        .where((med) => med.getDaysOfSupply() < 3)
+        .length;
 
     return Column(
       children: [
-        if (hasCriticalStock) _buildCriticalStockBanner(localizations),
+        if (criticalStockCount > 0 && !_criticalStockBannerDismissed)
+          _buildCriticalStockBanner(localizations, criticalStockCount),
         Expanded(
           child: ListView(
             children: [
@@ -590,18 +592,22 @@ class _MedicationListScreenState extends State<MedicationListScreen>
     return a.expirationDate!.compareTo(b.expirationDate!);
   }
 
-  Widget _buildCriticalStockBanner(AppLocalizations localizations) {
+  Widget _buildCriticalStockBanner(AppLocalizations localizations, int count) {
     return MaterialBanner(
       padding: const EdgeInsets.all(16),
       content: Text(
-        localizations.criticallyLowStock(1),
+        localizations.criticallyLowStock(count),
         style: const TextStyle(color: Colors.white),
       ),
       backgroundColor: Colors.red,
       actions: [
         TextButton(
           onPressed: () {
-            ScaffoldMessenger.of(context).hideCurrentMaterialBanner();
+            // The banner is part of this screen's layout rather than shown
+            // through ScaffoldMessenger, so it has to be hidden via state.
+            setState(() {
+              _criticalStockBannerDismissed = true;
+            });
           },
           child: Text(
             localizations.dismiss,

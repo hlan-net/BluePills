@@ -113,6 +113,12 @@ void main() {
         find.byIcon(Icons.event),
         findsAtLeastNWidgets(1),
       ); // Expiration icon
+
+      // The banner reports the real count and can be dismissed
+      expect(find.text('Critically low stock (1)'), findsOneWidget);
+      await tester.tap(find.text('Dismiss'));
+      await tester.pump();
+      expect(find.text('Critically low stock (1)'), findsNothing);
     },
   );
 
