@@ -24,6 +24,15 @@ import 'database_adapter.dart';
 class MobileDatabaseAdapter extends DatabaseAdapter {
   static Database? _database;
 
+  final String? _databasePathOverride;
+
+  /// Creates the adapter.
+  ///
+  /// [databasePath] overrides the default on-disk location. Tests use it to
+  /// run against an in-memory database instead of the user's real data.
+  MobileDatabaseAdapter({String? databasePath})
+    : _databasePathOverride = databasePath;
+
   @override
   Future<void> init() async {
     if (_database != null) {
@@ -33,6 +42,11 @@ class MobileDatabaseAdapter extends DatabaseAdapter {
   }
 
   Future<String> _getDatabasePath() async {
+    final override = _databasePathOverride;
+    if (override != null) {
+      return override;
+    }
+
     if (Platform.isLinux) {
       final homeDir = Platform.environment['HOME'];
       if (homeDir != null && homeDir.isNotEmpty) {

@@ -1,0 +1,130 @@
+import 'package:bluepills/database/mobile_database_adapter.dart';
+import 'package:bluepills/models/frequency.dart';
+import 'package:bluepills/models/frequency_pattern.dart';
+import 'package:bluepills/models/medication.dart';
+import 'package:bluepills/models/medication_log.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+void main() {
+  late MobileDatabaseAdapter adapter;
+
+  setUpAll(() {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  });
+
+  // Every test gets a fresh in-memory database so nothing is ever written to
+  // the real on-disk database of whoever runs the tests.
+  setUp(() async {
+    adapter = MobileDatabaseAdapter(databasePath: inMemoryDatabasePath);
+    await adapter.init();
+  });
+
+  tearDown(() async {
+    await adapter.close();
+  });
+
+  Medication buildMedication({String name = 'Ibuprofen'}) {
+    return Medication(
+      name: name,
+      dosage: '400mg',
+      quantity: 20,
+      frequency: Frequency.onceDaily,
+      reminderTime: DateTime(2025, 1, 1, 8),
+    );
+  }
+
+  test('reports the overridden database path', () async {
+    expect(await adapter.getDatabasePath(), inMemoryDatabasePath);
+  });
+
+  test('inserts and reads back a medication', () async {
+    final id = await adapter.insertMedication(buildMedication());
+
+    final stored = await adapter.getMedication(id);
+    expect(stored, isNotNull);
+    expect(stored!.id, id);
+    expect(stored.name, 'Ibuprofen');
+    expect(stored.quantity, 20);
+    expect(await adapter.getMedications(), hasLength(1));
+  });
+
+  test('round-trips a complex frequency pattern', () async {
+    final medication = buildMedication(name: 'Complex Med')
+      ..frequencyPattern = FrequencyPattern.specificDays(
+        daysOfWeek: [1, 3, 5],
+        timesPerDay: 2,
+        specificTimes: [
+          DateTime(2025, 12, 20, 8, 0),
+          DateTime(2025, 12, 20, 20, 0),
+        ],
+      );
+
+    final id = await adapter.insertMedication(medication);
+    final pattern = (await adapter.getMedication(id))!.frequencyPattern!;
+
+    expect(pattern.type, FrequencyType.specificDays);
+    expect(pattern.daysOfWeek, [1, 3, 5]);
+    expect(pattern.timesPerDay, 2);
+    expect(pattern.specificTimes, [
+      DateTime(2025, 12, 20, 8, 0),
+      DateTime(2025, 12, 20, 20, 0),
+    ]);
+  });
+
+  test('updates and deletes a medication', () async {
+    final id = await adapter.insertMedication(buildMedication());
+    final stored = (await adapter.getMedication(id))!;
+
+    expect(await adapter.updateMedication(stored.copyWith(quantity: 5)), 1);
+    expect((await adapter.getMedication(id))!.quantity, 5);
+
+    expect(await adapter.deleteMedication(id), 1);
+    expect(await adapter.getMedication(id), isNull);
+    expect(await adapter.getMedications(), isEmpty);
+  });
+
+  test('stores logs and finds the latest and today\'s entries', () async {
+    final id = await adapter.insertMedication(buildMedication());
+    final now = DateTime.now();
+    final startOfToday = DateTime(now.year, now.month, now.day);
+    final lastWeek = startOfToday.subtract(const Duration(days: 7));
+
+    await adapter.insertMedicationLog(
+      MedicationLog(medicationId: id, timestamp: lastWeek),
+    );
+    await adapter.insertMedicationLog(
+      MedicationLog(medicationId: id, timestamp: startOfToday),
+    );
+    await adapter.insertMedicationLog(
+      MedicationLog(medicationId: id + 1, timestamp: lastWeek),
+    );
+
+    expect(await adapter.getAllLogs(), hasLength(3));
+    expect(await adapter.getMedicationLogs(id), hasLength(2));
+    expect(await adapter.getLastTakenTime(id), startOfToday);
+    expect(await adapter.getLastTakenTime(999), isNull);
+
+    final today = await adapter.getMedicationLogsForToday();
+    expect(today, hasLength(1));
+    expect(today.single.timestamp, startOfToday);
+  });
+
+  test('fromMap accepts integers that arrive as strings', () {
+    final medication = Medication.fromMap({
+      'id': 1,
+      'name': 'Test Med',
+      'dosage': '10mg',
+      'quantity': '10',
+      'frequency': '1',
+      'frequencyPatternType': '0',
+      'reminderTime': DateTime(2025, 1, 1, 8).toIso8601String(),
+      'needsSync': 1,
+    });
+
+    expect(medication.quantity, 10);
+    expect(medication.frequency, Frequency.twiceDaily);
+    expect(medication.frequencyPattern!.type, FrequencyType.daily);
+  });
+}
