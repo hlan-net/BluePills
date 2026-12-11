@@ -4,6 +4,7 @@
 /// backup, local export/import, and links to project resources.
 library;
 
+import 'package:bluepills/app_version.dart';
 import 'package:bluepills/services/export_service.dart';
 import 'package:bluepills/services/import_service.dart';
 import 'package:bluepills/services/google_drive_service.dart';
@@ -498,7 +499,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _buildSectionHeader(localizations.about),
           ListTile(
             title: Text(localizations.version),
-            subtitle: const Text('1.6.1'),
+            subtitle: const Text(appVersion),
           ),
           ListTile(
             title: Text(localizations.privacyPolicy),
