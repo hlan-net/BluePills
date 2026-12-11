@@ -36,22 +36,6 @@ class _MedicationListScreenState extends State<MedicationListScreen>
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
 
-  String _getFrequencyText(
-    Frequency frequency,
-    AppLocalizations localizations,
-  ) {
-    switch (frequency) {
-      case Frequency.onceDaily:
-        return localizations.onceDaily;
-      case Frequency.twiceDaily:
-        return localizations.twiceDaily;
-      case Frequency.threeTimesDaily:
-        return localizations.threeTimesDaily;
-      case Frequency.asNeeded:
-        return localizations.asNeeded;
-    }
-  }
-
   Color _getExpirationColor(int? days) {
     if (days == null) return Colors.grey;
     if (days < 0) return Colors.red;
@@ -772,7 +756,7 @@ class _MedicationListScreenState extends State<MedicationListScreen>
           children: [
             Text(
               '${localizations.dosageLabel} ${medication.dosage}'
-              '${medication.isAsNeeded ? '' : ' - ${localizations.frequencyLabel} ${_getFrequencyText(medication.frequency, localizations)}'}'
+              '${medication.isAsNeeded ? '' : ' - ${localizations.frequencyLabel} ${medication.frequency.localizedName(localizations)}'}'
               ' - ${localizations.quantityLabel} ${medication.quantity}'
               '${!medication.isAsNeeded && medication.getDaysOfSupply() < 9999 ? ' (${localizations.daysOfSupply(medication.getDaysOfSupply())})' : ''}',
             ),

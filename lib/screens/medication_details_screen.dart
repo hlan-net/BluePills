@@ -1,4 +1,5 @@
 import 'package:bluepills/database/database_helper.dart';
+import 'package:bluepills/models/frequency.dart';
 import 'package:bluepills/models/medication.dart';
 import 'package:bluepills/screens/add_stock_screen.dart';
 import 'package:flutter/material.dart';
@@ -86,7 +87,7 @@ class _MedicationDetailsScreenState extends State<MedicationDetailsScreen> {
               Text('${localizations.dosageLabel} ${_medication.dosage}'),
               const SizedBox(height: 8),
               Text(
-                '${localizations.frequencyLabel} ${_medication.frequency.toString().split('.').last}',
+                '${localizations.frequencyLabel} ${_medication.frequency.localizedName(localizations)}',
               ),
               const SizedBox(height: 8),
               Text('${localizations.quantityLabel} ${_medication.quantity}'),

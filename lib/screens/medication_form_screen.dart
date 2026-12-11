@@ -433,24 +433,9 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
     return DropdownButtonFormField<Frequency>(
       initialValue: _selectedFrequency,
       items: Frequency.values.map((Frequency frequency) {
-        String frequencyText;
-        switch (frequency) {
-          case Frequency.onceDaily:
-            frequencyText = localizations.onceDaily;
-            break;
-          case Frequency.twiceDaily:
-            frequencyText = localizations.twiceDaily;
-            break;
-          case Frequency.threeTimesDaily:
-            frequencyText = localizations.threeTimesDaily;
-            break;
-          case Frequency.asNeeded:
-            frequencyText = localizations.asNeeded;
-            break;
-        }
         return DropdownMenuItem<Frequency>(
           value: frequency,
-          child: Text(frequencyText),
+          child: Text(frequency.localizedName(localizations)),
         );
       }).toList(),
       onChanged: (Frequency? newValue) {
