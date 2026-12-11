@@ -86,13 +86,19 @@ class NotificationHelper {
       return;
     }
 
+    // The plugin callback is synchronous, so failures of the async handlers
+    // have to be caught here or they become unhandled zone errors.
     if (details.actionId == actionTake) {
-      _handleTakeAction(medicationId);
+      _handleTakeAction(medicationId).catchError((Object e) {
+        debugPrint('Error handling take action: $e');
+      });
       return;
     }
 
     if (details.actionId == actionSnooze) {
-      _handleSnoozeAction(medicationId);
+      _handleSnoozeAction(medicationId).catchError((Object e) {
+        debugPrint('Error handling snooze action: $e');
+      });
     }
   }
 
