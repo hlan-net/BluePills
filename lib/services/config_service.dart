@@ -5,6 +5,7 @@
 library;
 
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
 import 'package:meta/meta.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:bluepills/models/app_config.dart';
@@ -26,10 +27,18 @@ class ConfigService {
   ConfigService._internal();
 
   SharedPreferences? _prefs;
-  AppConfig _config = const AppConfig();
+  final ValueNotifier<AppConfig> _configNotifier = ValueNotifier<AppConfig>(
+    const AppConfig(),
+  );
+
+  AppConfig get _config => _configNotifier.value;
+  set _config(AppConfig value) => _configNotifier.value = value;
 
   /// Returns the current application configuration.
   AppConfig get config => _config;
+
+  /// Notifies listeners whenever the configuration is loaded or updated.
+  ValueListenable<AppConfig> get configListenable => _configNotifier;
 
   /// Initializes the ConfigService by loading SharedPreferences and the saved configuration.
   Future<void> init() async {
