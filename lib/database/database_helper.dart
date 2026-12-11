@@ -91,6 +91,37 @@ class DatabaseHelper {
     return await _adapter.insertMedicationLog(log);
   }
 
+  /// Records one taken dose of [medication].
+  ///
+  /// Decrements the stock by one, writes a dose log entry and marks the
+  /// medication as changed so the new quantity is picked up by sync.
+  /// Returns the stored medication. The caller is responsible for checking
+  /// that there is stock left.
+  Future<Medication> recordDose(
+    Medication medication, {
+    DateTime? takenAt,
+  }) async {
+    final timestamp = takenAt ?? DateTime.now();
+    final updated = medication
+        .copyWith(quantity: medication.quantity - 1)
+        .markedAsChanged(now: timestamp);
+    await _adapter.updateMedication(updated);
+    await _adapter.insertMedicationLog(
+      MedicationLog(medicationId: medication.id!, timestamp: timestamp),
+    );
+    return updated;
+  }
+
+  /// Adds [amount] units to the stock of [medication] and marks it as
+  /// changed. Returns the stored medication.
+  Future<Medication> addStock(Medication medication, int amount) async {
+    final updated = medication
+        .copyWith(quantity: medication.quantity + amount)
+        .markedAsChanged();
+    await _adapter.updateMedication(updated);
+    return updated;
+  }
+
   /// Retrieves all medication logs for a specific medication ID.
   Future<List<MedicationLog>> getMedicationLogs(int medicationId) async {
     return await _adapter.getMedicationLogs(medicationId);

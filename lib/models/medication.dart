@@ -228,6 +228,15 @@ class Medication {
     );
   }
 
+  /// Returns a copy that records a local edit: [updatedAt] becomes [now]
+  /// and the medication is flagged for the next sync.
+  ///
+  /// Sync resolves conflicts by [updatedAt], so every user-made change has
+  /// to go through this or a newer remote record would silently win.
+  Medication markedAsChanged({DateTime? now}) {
+    return copyWith(updatedAt: now ?? DateTime.now(), needsSync: true);
+  }
+
   static const Object _sentinel = Object();
 
   /// Marks this medication as updated and needing synchronization.

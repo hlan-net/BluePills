@@ -103,11 +103,7 @@ class _MedicationListScreenState extends State<MedicationListScreen>
       return;
     }
 
-    final updatedMedication = med.copyWith(quantity: med.quantity - 1);
-    await DatabaseHelper().updateMedication(updatedMedication);
-    await DatabaseHelper().insertMedicationLog(
-      MedicationLog(medicationId: med.id!, timestamp: DateTime.now()),
-    );
+    await DatabaseHelper().recordDose(med);
 
     if (!mounted) return;
 
@@ -207,13 +203,7 @@ class _MedicationListScreenState extends State<MedicationListScreen>
       return;
     }
 
-    final updatedMedication = selectedMed.copyWith(
-      quantity: selectedMed.quantity - 1,
-    );
-    await DatabaseHelper().updateMedication(updatedMedication);
-    await DatabaseHelper().insertMedicationLog(
-      MedicationLog(medicationId: selectedMed.id!, timestamp: DateTime.now()),
-    );
+    await DatabaseHelper().recordDose(selectedMed);
 
     if (!mounted) return;
 
@@ -255,7 +245,9 @@ class _MedicationListScreenState extends State<MedicationListScreen>
     );
 
     // Update medication reminder time
-    final updatedMed = selectedMed.copyWith(reminderTime: scheduledTime);
+    final updatedMed = selectedMed
+        .copyWith(reminderTime: scheduledTime)
+        .markedAsChanged();
     await DatabaseHelper().updateMedication(updatedMed);
 
     // Schedule the notification

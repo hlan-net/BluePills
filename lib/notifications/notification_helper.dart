@@ -10,7 +10,6 @@ import 'package:bluepills/database/database_helper.dart';
 import 'package:bluepills/models/frequency.dart';
 import 'package:bluepills/models/frequency_pattern.dart';
 import 'package:bluepills/models/medication.dart';
-import 'package:bluepills/models/medication_log.dart';
 import 'package:bluepills/utils/calendar_days.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
@@ -109,11 +108,7 @@ class NotificationHelper {
       return;
     }
 
-    final updatedMed = med.copyWith(quantity: med.quantity - 1);
-    await db.updateMedication(updatedMed);
-    await db.insertMedicationLog(
-      MedicationLog(medicationId: med.id!, timestamp: DateTime.now()),
-    );
+    final updatedMed = await db.recordDose(med);
     await _scheduleNextOccurrenceIfNeeded(updatedMed);
     debugPrint('Logged dose for ${med.name} from notification action');
   }

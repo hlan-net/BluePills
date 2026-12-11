@@ -41,10 +41,7 @@ class _AddStockScreenState extends State<AddStockScreen> {
   void _saveStock() async {
     if (_formKey.currentState!.validate()) {
       final quantity = int.tryParse(_quantityController.text) ?? 0;
-      final updatedMedication = widget.medication.copyWith(
-        quantity: widget.medication.quantity + quantity,
-      );
-      await DatabaseHelper().updateMedication(updatedMedication);
+      await DatabaseHelper().addStock(widget.medication, quantity);
       if (!mounted) return;
       Navigator.pop(context, true);
     }
