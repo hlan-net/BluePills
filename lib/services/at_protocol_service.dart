@@ -8,6 +8,7 @@ library;
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:bluepills/models/frequency.dart';
 import 'package:bluepills/models/medication.dart';
 import 'package:bluepills/services/config_service.dart';
 
@@ -107,7 +108,7 @@ class ATProtocolService {
         final records = data['records'] as List;
 
         return records.map((record) {
-          final medication = _parseATProtoRecord(record);
+          final medication = parseATProtoRecord(record);
           return medication;
         }).toList();
       } else {
@@ -135,7 +136,7 @@ class ATProtocolService {
       }
 
       final config = _configService.config;
-      final record = _buildATProtoRecord(medication);
+      final record = buildATProtoRecord(medication);
 
       final response = await http.post(
         Uri.parse('${config.pdsUrl}/xrpc/com.atproto.repo.putRecord'),
@@ -198,33 +199,53 @@ class ATProtocolService {
     }
   }
 
-  Map<String, dynamic> _buildATProtoRecord(Medication medication) {
+  /// Builds the JSON-encodable AT Protocol record for [medication].
+  @visibleForTesting
+  Map<String, dynamic> buildATProtoRecord(Medication medication) {
     return {
       '\$type': 'app.bluepills.medication',
       'name': medication.name,
       'dosage': medication.dosage,
       'quantity': medication.quantity,
-      'frequency': medication.frequency,
+      // Enums are not JSON-encodable; store the stable enum name.
+      'frequency': medication.frequency.name,
       'reminderTime': medication.reminderTime.toIso8601String(),
       'createdAt': medication.createdAt.toIso8601String(),
       'updatedAt': medication.updatedAt.toIso8601String(),
     };
   }
 
-  Medication _parseATProtoRecord(Map<String, dynamic> record) {
+  /// Parses a record returned by `com.atproto.repo.listRecords`.
+  @visibleForTesting
+  Medication parseATProtoRecord(Map<String, dynamic> record) {
     final value = record['value'];
+    final quantity = value['quantity'];
     return Medication(
       remoteId: record['uri']?.split('/').last,
       name: value['name'],
       dosage: value['dosage'],
-      quantity: 0,
-      frequency: value['frequency'],
+      quantity: quantity is int ? quantity : 0,
+      frequency: _parseFrequency(value['frequency']),
       reminderTime: DateTime.parse(value['reminderTime']),
       createdAt: DateTime.parse(value['createdAt']),
       updatedAt: DateTime.parse(value['updatedAt']),
       needsSync: false, // Just fetched from remote
       lastSynced: DateTime.now(),
     );
+  }
+
+  /// Reads a frequency stored as an enum name, tolerating an enum index and
+  /// falling back to once daily for unknown values.
+  Frequency _parseFrequency(dynamic value) {
+    if (value is String) {
+      for (final frequency in Frequency.values) {
+        if (frequency.name == value) return frequency;
+      }
+    }
+    if (value is int && value >= 0 && value < Frequency.values.length) {
+      return Frequency.values[value];
+    }
+    return Frequency.onceDaily;
   }
 
   String _generateRKey() {
