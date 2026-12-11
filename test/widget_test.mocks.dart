@@ -354,6 +354,7 @@ class MockNotificationHelper extends _i1.Mock
     required DateTime? scheduledTime,
     _i10.FrequencyPattern? frequencyPattern,
     bool? repeat = true,
+    String? payload,
   }) =>
       (super.noSuchMethod(
             Invocation.method(#scheduleNotification, [], {
@@ -363,6 +364,7 @@ class MockNotificationHelper extends _i1.Mock
               #scheduledTime: scheduledTime,
               #frequencyPattern: frequencyPattern,
               #repeat: repeat,
+              #payload: payload,
             }),
             returnValue: _i4.Future<void>.value(),
             returnValueForMissingStub: _i4.Future<void>.value(),

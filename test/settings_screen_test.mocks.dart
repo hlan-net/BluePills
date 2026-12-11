@@ -348,6 +348,14 @@ class MockImportService extends _i1.Mock implements _i13.ImportService {
   }
 
   @override
+  List<_i6.Medication> parseMedications(String? jsonString) =>
+      (super.noSuchMethod(
+            Invocation.method(#parseMedications, [jsonString]),
+            returnValue: <_i6.Medication>[],
+          )
+          as List<_i6.Medication>);
+
+  @override
   _i4.Future<void> importMedications() =>
       (super.noSuchMethod(
             Invocation.method(#importMedications, []),

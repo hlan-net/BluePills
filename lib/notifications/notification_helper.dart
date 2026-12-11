@@ -132,6 +132,9 @@ class NotificationHelper {
       body: 'Time to take your ${med.dosage}!',
       scheduledTime: snoozeTime,
       repeat: false,
+      // The notification id carries the snooze offset, but the actions must
+      // still act on the medication itself.
+      payload: med.id!.toString(),
     );
     debugPrint('Snoozed ${med.name} for 15 minutes');
   }
@@ -241,6 +244,10 @@ class NotificationHelper {
   }
 
   /// Schedules a notification to be displayed.
+  ///
+  /// [payload] is the medication id the notification actions act on. It
+  /// defaults to [id], which is correct for regular reminders where the
+  /// notification id is the medication id.
   Future<void> scheduleNotification({
     required int id,
     required String title,
@@ -248,6 +255,7 @@ class NotificationHelper {
     required DateTime scheduledTime,
     FrequencyPattern? frequencyPattern,
     bool repeat = true,
+    String? payload,
   }) async {
     DateTimeComponents? matchDateTimeComponents;
     if (!repeat) {
@@ -319,7 +327,7 @@ class NotificationHelper {
       ),
       androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
       matchDateTimeComponents: matchDateTimeComponents,
-      payload: id.toString(),
+      payload: payload ?? id.toString(),
     );
   }
 
