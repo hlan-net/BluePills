@@ -346,7 +346,7 @@ class _MedicationListScreenState extends State<MedicationListScreen>
         ),
       ),
       actions: [
-        _buildSortAction(),
+        _buildSortAction(localizations),
         _buildLowStockAction(localizations),
         _buildExpiringSoonAction(localizations),
         _buildAdherenceAction(context),
@@ -357,13 +357,13 @@ class _MedicationListScreenState extends State<MedicationListScreen>
     );
   }
 
-  Widget _buildSortAction() {
+  Widget _buildSortAction(AppLocalizations localizations) {
     return IconButton(
       icon: Icon(
         _sortByExpiration ? Icons.sort_by_alpha : Icons.history,
         color: _sortByExpiration ? Colors.white : null,
       ),
-      tooltip: 'Sort by Expiration',
+      tooltip: localizations.sortByExpiration,
       onPressed: _toggleSortByExpiration,
     );
   }

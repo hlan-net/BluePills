@@ -293,6 +293,15 @@ class AppLocalizationsSv extends AppLocalizations {
   String get pleaseEnterYourPDSURL => 'Vänligen fyll i PDS-URL';
 
   @override
+  String get pleaseEnterYourAppPassword => 'Vänligen fyll i ditt applösenord';
+
+  @override
+  String get never => 'Aldrig';
+
+  @override
+  String get sortByExpiration => 'Sortera efter utgångsdatum';
+
+  @override
   String get pleaseEnterAValidURL => 'Vänligen fyll i en giltig URL';
 
   @override

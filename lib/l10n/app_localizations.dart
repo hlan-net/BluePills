@@ -112,6 +112,9 @@ abstract class AppLocalizations {
   String get personalDataServerPDSURL;
   String get yourPdsExampleCom;
   String get pleaseEnterYourPDSURL;
+  String get pleaseEnterYourAppPassword;
+  String get never;
+  String get sortByExpiration;
   String get pleaseEnterAValidURL;
   String get enabling;
   String get appPassword;

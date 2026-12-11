@@ -296,6 +296,15 @@ class AppLocalizationsDe extends AppLocalizations {
   String get pleaseEnterYourPDSURL => 'Bitte PDS-URL eingeben';
 
   @override
+  String get pleaseEnterYourAppPassword => 'Bitte App-Passwort eingeben';
+
+  @override
+  String get never => 'Nie';
+
+  @override
+  String get sortByExpiration => 'Nach Ablaufdatum sortieren';
+
+  @override
   String get pleaseEnterAValidURL => 'Bitte eine gültige URL eingeben';
 
   @override

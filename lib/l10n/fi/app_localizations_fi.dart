@@ -294,6 +294,15 @@ class AppLocalizationsFi extends AppLocalizations {
   String get pleaseEnterYourPDSURL => 'Anna PDS URL';
 
   @override
+  String get pleaseEnterYourAppPassword => 'Anna sovellussalasanasi';
+
+  @override
+  String get never => 'Ei koskaan';
+
+  @override
+  String get sortByExpiration => 'Järjestä vanhenemispäivän mukaan';
+
+  @override
   String get pleaseEnterAValidURL => 'Anna kelvollinen URL';
 
   @override

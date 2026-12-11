@@ -306,7 +306,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           obscureText: true,
                           validator: (value) {
                             if (value == null || value.isEmpty) {
-                              return 'Please enter your app password';
+                              return localizations.pleaseEnterYourAppPassword;
                             }
                             return null;
                           },
@@ -342,7 +342,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               subtitle: Text(
                 config.lastSyncTime != null
                     ? config.lastSyncTime.toString()
-                    : 'Never',
+                    : localizations.never,
               ),
               trailing: IconButton(
                 icon: const Icon(Icons.refresh),
@@ -400,7 +400,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   subtitle: Text(
                     config.lastBackupTime != null
                         ? _formatDateTime(config.lastBackupTime!)
-                        : 'Never',
+                        : localizations.never,
                   ),
                   trailing: ElevatedButton(
                     onPressed: _backupNow,

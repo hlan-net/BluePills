@@ -290,6 +290,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pleaseEnterYourPDSURL => 'Please enter your PDS URL';
 
   @override
+  String get pleaseEnterYourAppPassword => 'Please enter your app password';
+
+  @override
+  String get never => 'Never';
+
+  @override
+  String get sortByExpiration => 'Sort by Expiration';
+
+  @override
   String get pleaseEnterAValidURL => 'Please enter a valid URL';
 
   @override
