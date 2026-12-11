@@ -27,6 +27,9 @@ class FrequencySelector extends StatefulWidget {
 }
 
 class _FrequencySelectorState extends State<FrequencySelector> {
+  static const int _maxTimesPerDay = 6;
+  static const int _maxIntervalDays = 14;
+
   late FrequencyType _selectedType;
   late Set<int> _selectedDays;
   late int _timesPerDay;
@@ -37,8 +40,16 @@ class _FrequencySelectorState extends State<FrequencySelector> {
     super.initState();
     _selectedType = widget.initialPattern?.type ?? FrequencyType.daily;
     _selectedDays = widget.initialPattern?.daysOfWeek.toSet() ?? {};
-    _timesPerDay = widget.initialPattern?.timesPerDay ?? 1;
-    _intervalDays = widget.initialPattern?.intervalDays ?? 1;
+    // The dropdowns assert that their value is one of their items, so keep
+    // stored values inside the offered ranges.
+    _timesPerDay = (widget.initialPattern?.timesPerDay ?? 1).clamp(
+      1,
+      _maxTimesPerDay,
+    );
+    _intervalDays = (widget.initialPattern?.intervalDays ?? 1).clamp(
+      1,
+      _maxIntervalDays,
+    );
   }
 
   void _updatePattern() {
@@ -262,7 +273,7 @@ class _FrequencySelectorState extends State<FrequencySelector> {
                 child: DropdownButton<int>(
                   value: _intervalDays,
                   isExpanded: true,
-                  items: List.generate(14, (index) => index + 1)
+                  items: List.generate(_maxIntervalDays, (index) => index + 1)
                       .map(
                         (days) =>
                             DropdownMenuItem(value: days, child: Text('$days')),
@@ -296,7 +307,7 @@ class _FrequencySelectorState extends State<FrequencySelector> {
                 child: DropdownButton<int>(
                   value: _timesPerDay,
                   isExpanded: true,
-                  items: List.generate(6, (index) => index + 1)
+                  items: List.generate(_maxTimesPerDay, (index) => index + 1)
                       .map(
                         (times) => DropdownMenuItem(
                           value: times,

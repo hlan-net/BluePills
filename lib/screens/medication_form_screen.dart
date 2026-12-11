@@ -417,6 +417,12 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
           onChanged: (value) {
             setState(() {
               _useAdvancedFrequency = value;
+              if (value) {
+                // The selector opens on "daily, once a day". Use that as
+                // the pattern unless the user picks something else, so
+                // saving without touching the selector is not rejected.
+                _selectedFrequencyPattern ??= FrequencyPattern.daily();
+              }
             });
           },
         ),
