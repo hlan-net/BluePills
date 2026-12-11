@@ -116,7 +116,9 @@ class FrequencyPattern {
       case FrequencyType.daily:
         return localizations.timesDaily(timesPerDay);
       case FrequencyType.specificDays:
-        final dayNames = daysOfWeek.map((d) => _getDayName(d)).join(', ');
+        final dayNames = daysOfWeek
+            .map((d) => shortDayName(localizations, d))
+            .join(', ');
         return localizations.timesOnDays(timesPerDay, dayNames);
       case FrequencyType.everyNDays:
         final interval = intervalDays;
@@ -130,8 +132,18 @@ class FrequencyPattern {
     }
   }
 
-  String _getDayName(int day) {
-    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  /// Returns the localized short name of a weekday (1=Monday, 7=Sunday),
+  /// or `?` for a value outside that range.
+  static String shortDayName(AppLocalizations localizations, int day) {
+    final days = [
+      localizations.mon,
+      localizations.tue,
+      localizations.wed,
+      localizations.thu,
+      localizations.fri,
+      localizations.sat,
+      localizations.sun,
+    ];
     return day >= 1 && day <= days.length ? days[day - 1] : '?';
   }
 

@@ -152,111 +152,22 @@ class _FrequencySelectorState extends State<FrequencySelector> {
           Wrap(
             spacing: 8,
             children: [
-              _DayChip(
-                label: 'Mon',
-                day: 1,
-                isSelected: _selectedDays.contains(1),
-                onToggle: (day, selected) {
-                  setState(() {
-                    if (selected) {
-                      _selectedDays.add(day);
-                    } else {
-                      _selectedDays.remove(day);
-                    }
-                    _updatePattern();
-                  });
-                },
-              ),
-              _DayChip(
-                label: 'Tue',
-                day: 2,
-                isSelected: _selectedDays.contains(2),
-                onToggle: (day, selected) {
-                  setState(() {
-                    if (selected) {
-                      _selectedDays.add(day);
-                    } else {
-                      _selectedDays.remove(day);
-                    }
-                    _updatePattern();
-                  });
-                },
-              ),
-              _DayChip(
-                label: 'Wed',
-                day: 3,
-                isSelected: _selectedDays.contains(3),
-                onToggle: (day, selected) {
-                  setState(() {
-                    if (selected) {
-                      _selectedDays.add(day);
-                    } else {
-                      _selectedDays.remove(day);
-                    }
-                    _updatePattern();
-                  });
-                },
-              ),
-              _DayChip(
-                label: 'Thu',
-                day: 4,
-                isSelected: _selectedDays.contains(4),
-                onToggle: (day, selected) {
-                  setState(() {
-                    if (selected) {
-                      _selectedDays.add(day);
-                    } else {
-                      _selectedDays.remove(day);
-                    }
-                    _updatePattern();
-                  });
-                },
-              ),
-              _DayChip(
-                label: 'Fri',
-                day: 5,
-                isSelected: _selectedDays.contains(5),
-                onToggle: (day, selected) {
-                  setState(() {
-                    if (selected) {
-                      _selectedDays.add(day);
-                    } else {
-                      _selectedDays.remove(day);
-                    }
-                    _updatePattern();
-                  });
-                },
-              ),
-              _DayChip(
-                label: 'Sat',
-                day: 6,
-                isSelected: _selectedDays.contains(6),
-                onToggle: (day, selected) {
-                  setState(() {
-                    if (selected) {
-                      _selectedDays.add(day);
-                    } else {
-                      _selectedDays.remove(day);
-                    }
-                    _updatePattern();
-                  });
-                },
-              ),
-              _DayChip(
-                label: 'Sun',
-                day: 7,
-                isSelected: _selectedDays.contains(7),
-                onToggle: (day, selected) {
-                  setState(() {
-                    if (selected) {
-                      _selectedDays.add(day);
-                    } else {
-                      _selectedDays.remove(day);
-                    }
-                    _updatePattern();
-                  });
-                },
-              ),
+              for (var day = 1; day <= 7; day++)
+                _DayChip(
+                  label: FrequencyPattern.shortDayName(localizations, day),
+                  day: day,
+                  isSelected: _selectedDays.contains(day),
+                  onToggle: (day, selected) {
+                    setState(() {
+                      if (selected) {
+                        _selectedDays.add(day);
+                      } else {
+                        _selectedDays.remove(day);
+                      }
+                      _updatePattern();
+                    });
+                  },
+                ),
             ],
           ),
           const SizedBox(height: 16),
