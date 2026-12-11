@@ -23,6 +23,32 @@ class ImportService {
 
   final DatabaseHelper _databaseHelper = DatabaseHelper();
 
+  /// Parses an export file into medications ready to be inserted.
+  ///
+  /// The whole file is parsed before anything is stored, so a malformed
+  /// entry fails the import instead of leaving it half done. Ids are cleared
+  /// so that every entry is inserted as a new medication.
+  ///
+  /// Throws a [FormatException] if the content is not a list of medications.
+  @visibleForTesting
+  List<Medication> parseMedications(String jsonString) {
+    final decoded = jsonDecode(jsonString);
+    if (decoded is! List) {
+      throw const FormatException('Expected a list of medications');
+    }
+
+    return decoded.map((entry) {
+      if (entry is! Map) {
+        throw const FormatException('Expected a medication object');
+      }
+      final map = Map<String, dynamic>.from(entry);
+      if (map['name'] is! String || map['dosage'] is! String) {
+        throw const FormatException('Medication is missing name or dosage');
+      }
+      return Medication.fromMap(map)..id = null;
+    }).toList();
+  }
+
   /// Imports medications from a JSON file selected by the user.
   ///
   /// Opens a file picker that allows the user to select a JSON file containing
@@ -53,12 +79,9 @@ class ImportService {
 
       if (result != null && result.files.single.bytes != null) {
         final jsonString = utf8.decode(result.files.single.bytes!);
-        final List<dynamic> jsonList = jsonDecode(jsonString);
+        final medications = parseMedications(jsonString);
 
-        for (var jsonMed in jsonList) {
-          final medication = Medication.fromMap(jsonMed);
-          // Set id to null to ensure a new medication is created
-          medication.id = null;
+        for (final medication in medications) {
           await _databaseHelper.insertMedication(medication);
         }
       }
