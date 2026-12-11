@@ -475,10 +475,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onTap: () async {
               final messenger = ScaffoldMessenger.of(context);
               await NotificationHelper().scheduleNotification(
-                id: 999,
+                // Medication ids start at 1, so 0 can never collide with a
+                // real reminder or make the "Take" action log a dose.
+                id: 0,
                 title: 'Test Notification',
                 body: 'This is a test notification from BluePills',
                 scheduledTime: DateTime.now().add(const Duration(seconds: 5)),
+                // Without this the test notification repeats every day.
+                repeat: false,
               );
               if (mounted) {
                 messenger.showSnackBar(
