@@ -890,9 +890,23 @@ class _MedicationListScreenState extends State<MedicationListScreen>
       ),
     );
     if (confirm == true) {
-      await NotificationHelper().cancelNotification(medication.id!);
-      await NotificationHelper().cancelExpirationNotifications(medication.id!);
-      await DatabaseHelper().deleteMedication(medication.id!);
+      final id = medication.id!;
+      // Delete first: the grouped expiration alerts are rebuilt from the
+      // database, so they must no longer see this medication.
+      await DatabaseHelper().deleteMedication(id);
+      try {
+        final notifications = NotificationHelper();
+        await notifications.cancelNotification(id);
+        await notifications.cancelNotification(
+          NotificationHelper.snoozeIdOffset + id,
+        );
+        await notifications.cancelExpirationNotifications(id);
+      } catch (e) {
+        // Notifications are unavailable on some platforms; that must not
+        // prevent the medication from being deleted.
+        debugPrint('Error cancelling notifications: $e');
+      }
+      if (!mounted) return;
       _refreshMedicationList();
     }
   }

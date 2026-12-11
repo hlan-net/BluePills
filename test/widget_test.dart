@@ -360,6 +360,45 @@ void main() {
     verifyNever(mockDatabaseAdapter.deleteMedication(any));
   });
 
+  testWidgets('Confirming delete removes the medication before alerts are '
+      'rebuilt, even if notifications fail', (WidgetTester tester) async {
+    final med = Medication(
+      id: 1,
+      name: 'To Delete',
+      dosage: '10mg',
+      quantity: 10,
+      frequency: Frequency.onceDaily,
+      reminderTime: DateTime.now(),
+    );
+
+    when(mockDatabaseAdapter.getMedications()).thenAnswer((_) async => [med]);
+    when(
+      mockDatabaseAdapter.getMedicationLogsForToday(),
+    ).thenAnswer((_) async => []);
+    when(mockDatabaseAdapter.deleteMedication(1)).thenAnswer((_) async => 1);
+    when(
+      mockNotificationHelper.cancelExpirationNotifications(1),
+    ).thenThrow(Exception('notifications unavailable'));
+
+    await tester.pumpWidget(createTestWidget(const MedicationListScreen()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.delete));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+
+    verifyInOrder([
+      mockDatabaseAdapter.deleteMedication(1),
+      mockNotificationHelper.cancelNotification(1),
+      mockNotificationHelper.cancelNotification(
+        NotificationHelper.snoozeIdOffset + 1,
+      ),
+      mockNotificationHelper.cancelExpirationNotifications(1),
+    ]);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Sync button is shown and can be tapped when enabled', (
     WidgetTester tester,
   ) async {
