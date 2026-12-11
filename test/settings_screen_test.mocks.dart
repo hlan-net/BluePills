@@ -356,11 +356,11 @@ class MockImportService extends _i1.Mock implements _i13.ImportService {
           as List<_i6.Medication>);
 
   @override
-  _i4.Future<void> importMedications() =>
+  _i4.Future<bool> importMedications() =>
       (super.noSuchMethod(
             Invocation.method(#importMedications, []),
-            returnValue: _i4.Future<void>.value(),
-            returnValueForMissingStub: _i4.Future<void>.value(),
+            returnValue: _i4.Future<bool>.value(false),
+            returnValueForMissingStub: _i4.Future<bool>.value(false),
           )
-          as _i4.Future<void>);
+          as _i4.Future<bool>);
 }

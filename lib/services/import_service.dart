@@ -58,6 +58,9 @@ class ImportService {
   /// Only JSON files are accepted by the file picker. The file must contain an array
   /// of medication objects in the format produced by [ExportService.exportMedications].
   ///
+  /// Returns `false` if the user cancelled the file picker and nothing was
+  /// imported, `true` once the selected file has been imported.
+  ///
   /// Throws an exception if the import operation fails (e.g., invalid file format,
   /// database error).
   ///
@@ -66,7 +69,7 @@ class ImportService {
   /// final importService = ImportService();
   /// await importService.importMedications();
   /// ```
-  Future<void> importMedications() async {
+  Future<bool> importMedications() async {
     try {
       // Use file_picker to select a file
       final result = await FilePicker.pickFiles(
@@ -77,14 +80,19 @@ class ImportService {
         withData: true,
       );
 
-      if (result != null && result.files.single.bytes != null) {
-        final jsonString = utf8.decode(result.files.single.bytes!);
-        final medications = parseMedications(jsonString);
-
-        for (final medication in medications) {
-          await _databaseHelper.insertMedication(medication);
-        }
+      if (result == null) {
+        return false;
       }
+      final bytes = result.files.single.bytes;
+      if (bytes == null) {
+        throw const FormatException('Could not read the selected file');
+      }
+
+      final medications = parseMedications(utf8.decode(bytes));
+      for (final medication in medications) {
+        await _databaseHelper.insertMedication(medication);
+      }
+      return true;
     } catch (e) {
       // Handle exceptions
       debugPrint('Error importing medications: $e');
