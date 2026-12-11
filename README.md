@@ -35,10 +35,17 @@ A **privacy-focused medication management app** that gives users complete contro
 
 ### 🔄 **Smart Synchronization**
 - ✅ **Google Drive Backup**: Secure cloud backup with auto-restore
-- ✅ **AT Protocol Integration**: Uses BlueSky's decentralized network
-- ✅ **Conflict Resolution**: Intelligent sync with timestamp-based merging
-- ✅ **Background Sync**: Automatic synchronization when enabled
-- ✅ **Manual Control**: Sync on-demand via settings
+- 🚧 **AT Protocol Integration**: Uses BlueSky's decentralized network
+- 🚧 **Conflict Resolution**: Sync with timestamp-based merging
+- 🚧 **Background Sync**: Automatic synchronization when enabled
+- 🚧 **Manual Control**: Sync on-demand via settings
+
+> **Status:** BlueSky sync is experimental and does not work end to end yet.
+> The app stores the sync settings, but it does not sign in to the PDS, so a
+> sync currently fails with "Not authenticated with BlueSky". Google Drive
+> backup needs your own OAuth client id and secret in
+> `lib/services/google_drive_service.dart`; the repository only contains
+> placeholders.
 
 ### 💾 **Data Management**
 - ✅ **Export/Import**: Transfer data between devices via JSON
