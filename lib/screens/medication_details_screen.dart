@@ -2,6 +2,7 @@ import 'package:bluepills/database/database_helper.dart';
 import 'package:bluepills/models/frequency.dart';
 import 'package:bluepills/models/medication.dart';
 import 'package:bluepills/screens/add_stock_screen.dart';
+import 'package:bluepills/screens/medication_form_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:bluepills/l10n/app_localizations.dart';
 
@@ -9,7 +10,8 @@ import 'package:bluepills/l10n/app_localizations.dart';
 ///
 /// This screen shows all the details of a medication including its name, dosage,
 /// frequency, and current stock quantity. It provides a button to navigate to
-/// the [AddStockScreen] where users can add more stock to the medication.
+/// the [AddStockScreen] where users can add more stock to the medication, and
+/// an edit action that opens the [MedicationFormScreen].
 ///
 /// The screen automatically refreshes the medication data when returning from
 /// the add stock screen to display the updated quantity.
@@ -33,6 +35,31 @@ class _MedicationDetailsScreenState extends State<MedicationDetailsScreen> {
   void initState() {
     super.initState();
     _medication = widget.medication;
+  }
+
+  /// Reloads the medication after a child screen changed it.
+  Future<void> _reloadMedication() async {
+    final updatedMedication = await DatabaseHelper().getMedication(
+      _medication.id!,
+    );
+    if (updatedMedication != null && mounted) {
+      setState(() {
+        _medication = updatedMedication;
+        _wasUpdated = true;
+      });
+    }
+  }
+
+  Future<void> _editMedication() async {
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => MedicationFormScreen(medication: _medication),
+      ),
+    );
+    if (result == true) {
+      await _reloadMedication();
+    }
   }
 
   List<Widget> _buildDaysOfSupplyInfo(AppLocalizations localizations) {
@@ -78,7 +105,16 @@ class _MedicationDetailsScreenState extends State<MedicationDetailsScreen> {
         Navigator.pop(context, _wasUpdated);
       },
       child: Scaffold(
-        appBar: AppBar(title: Text(_medication.name)),
+        appBar: AppBar(
+          title: Text(_medication.name),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.edit),
+              tooltip: localizations.editMedication,
+              onPressed: _editMedication,
+            ),
+          ],
+        ),
         body: Padding(
           padding: const EdgeInsets.all(16.0),
           child: Column(
@@ -103,15 +139,7 @@ class _MedicationDetailsScreenState extends State<MedicationDetailsScreen> {
                     ),
                   );
                   if (result == true) {
-                    // Reload the medication from the database to get the updated quantity
-                    final updatedMedication = await DatabaseHelper()
-                        .getMedication(_medication.id!);
-                    if (updatedMedication != null) {
-                      setState(() {
-                        _medication = updatedMedication;
-                        _wasUpdated = true;
-                      });
-                    }
+                    await _reloadMedication();
                   }
                 },
                 child: Text(localizations.addStock),

@@ -11,6 +11,7 @@ import 'package:bluepills/models/frequency.dart';
 import 'package:bluepills/services/config_service.dart';
 import 'package:bluepills/services/sync_service.dart';
 import 'package:bluepills/models/app_config.dart';
+import 'package:bluepills/screens/medication_details_screen.dart';
 import 'package:bluepills/screens/medication_form_screen.dart';
 import 'package:bluepills/screens/medication_list_screen.dart';
 import 'package:bluepills/l10n/app_localizations.dart';
@@ -511,5 +512,31 @@ void main() {
 
     verifyNever(mockDatabaseAdapter.updateMedication(any));
     expect(find.text('No Antibiotic left in stock'), findsOneWidget);
+  });
+
+  testWidgets('Details screen opens the form in edit mode', (
+    WidgetTester tester,
+  ) async {
+    final med = Medication(
+      id: 7,
+      name: 'Ibuprofen',
+      dosage: '400mg',
+      quantity: 12,
+      frequency: Frequency.onceDaily,
+      reminderTime: DateTime(2025, 1, 1, 8),
+    );
+
+    await tester.pumpWidget(
+      createTestWidget(MedicationDetailsScreen(medication: med)),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.edit));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(MedicationFormScreen), findsOneWidget);
+    expect(find.text('Edit Medication'), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, 'Ibuprofen'), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, '400mg'), findsOneWidget);
   });
 }
