@@ -119,10 +119,11 @@ class FrequencyPattern {
         final dayNames = daysOfWeek.map((d) => _getDayName(d)).join(', ');
         return localizations.timesOnDays(timesPerDay, dayNames);
       case FrequencyType.everyNDays:
-        if (intervalDays == 1) {
+        final interval = intervalDays;
+        if (interval == null || interval == 1) {
           return localizations.everyDay;
         } else {
-          return localizations.everyIntervalDays(intervalDays!);
+          return localizations.everyIntervalDays(interval);
         }
       case FrequencyType.asNeeded:
         return localizations.asNeeded;
@@ -131,7 +132,7 @@ class FrequencyPattern {
 
   String _getDayName(int day) {
     const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    return days[day - 1];
+    return day >= 1 && day <= days.length ? days[day - 1] : '?';
   }
 
   /// Checks if medication should be taken on a given date

@@ -116,10 +116,18 @@ class Medication {
       return defaultValue;
     }
 
+    // Helper to read an enum by stored index. Data can come from imported
+    // files, so an out-of-range index falls back to the first value instead
+    // of throwing a RangeError.
+    T enumAt<T>(List<T> values, dynamic value) {
+      final index = parseInt(value);
+      return index >= 0 && index < values.length ? values[index] : values[0];
+    }
+
     FrequencyPattern? pattern;
     if (map['frequencyPatternType'] != null) {
       pattern = FrequencyPattern(
-        type: FrequencyType.values[parseInt(map['frequencyPatternType'])],
+        type: enumAt(FrequencyType.values, map['frequencyPatternType']),
         daysOfWeek:
             map['frequencyPatternDaysOfWeek'] != null &&
                 map['frequencyPatternDaysOfWeek'].toString().isNotEmpty
@@ -150,7 +158,7 @@ class Medication {
       name: map['name'],
       dosage: map['dosage'],
       quantity: parseInt(map['quantity']),
-      frequency: Frequency.values[parseInt(map['frequency'])],
+      frequency: enumAt(Frequency.values, map['frequency']),
       frequencyPattern: pattern,
       reminderTime: map['reminderTime'] != null
           ? DateTime.parse(map['reminderTime'])
