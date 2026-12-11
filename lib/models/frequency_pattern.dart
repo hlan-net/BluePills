@@ -1,4 +1,5 @@
 import 'package:bluepills/l10n/app_localizations.dart';
+import 'package:bluepills/utils/calendar_days.dart';
 
 /// Represents a frequency pattern for medication scheduling.
 ///
@@ -144,16 +145,7 @@ class FrequencyPattern {
         if (intervalDays == null || intervalDays! <= 0) {
           return false; // Or handle as an error
         }
-        final startOfCreateDate = DateTime(
-          createdAt.year,
-          createdAt.month,
-          createdAt.day,
-        );
-        final startOfCheckDate = DateTime(date.year, date.month, date.day);
-        final difference = startOfCheckDate
-            .difference(startOfCreateDate)
-            .inDays;
-        return difference % intervalDays! == 0;
+        return calendarDaysBetween(createdAt, date) % intervalDays! == 0;
       case FrequencyType.asNeeded:
         return false;
     }

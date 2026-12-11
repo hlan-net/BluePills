@@ -12,6 +12,7 @@ import 'package:bluepills/services/sync_service.dart';
 import 'package:bluepills/widgets/today_medications_widget.dart';
 import 'package:bluepills/screens/adherence_screen.dart';
 import 'package:bluepills/notifications/notification_helper.dart';
+import 'package:bluepills/utils/calendar_days.dart';
 
 /// The main screen displaying the list of medications.
 class MedicationListScreen extends StatefulWidget {
@@ -699,12 +700,7 @@ class _MedicationListScreenState extends State<MedicationListScreen>
         final logs = snapshot.data!;
         logs.sort((a, b) => b.timestamp.compareTo(a.timestamp));
         final lastTaken = logs.first.timestamp;
-        final now = DateTime.now();
-        final daysAgo = DateTime(now.year, now.month, now.day)
-            .difference(
-              DateTime(lastTaken.year, lastTaken.month, lastTaken.day),
-            )
-            .inDays;
+        final daysAgo = calendarDaysBetween(lastTaken, DateTime.now());
 
         return Text(
           localizations.lastTakenDaysAgo(daysAgo),

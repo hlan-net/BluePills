@@ -1,5 +1,6 @@
 import 'package:bluepills/models/frequency.dart';
 import 'package:bluepills/models/medication_log.dart';
+import 'package:bluepills/utils/calendar_days.dart';
 import 'frequency_pattern.dart';
 
 /// Represents a medication entry in the BluePills application.
@@ -361,13 +362,6 @@ class Medication {
   /// Returns 0 or negative if already expired.
   int? getDaysUntilExpiration() {
     if (expirationDate == null) return null;
-    final today = DateTime.now();
-    final startOfToday = DateTime(today.year, today.month, today.day);
-    final startOfExpiration = DateTime(
-      expirationDate!.year,
-      expirationDate!.month,
-      expirationDate!.day,
-    );
-    return startOfExpiration.difference(startOfToday).inDays;
+    return calendarDaysBetween(DateTime.now(), expirationDate!);
   }
 }

@@ -11,6 +11,7 @@ import 'package:bluepills/models/frequency.dart';
 import 'package:bluepills/models/frequency_pattern.dart';
 import 'package:bluepills/models/medication.dart';
 import 'package:bluepills/models/medication_log.dart';
+import 'package:bluepills/utils/calendar_days.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -387,7 +388,7 @@ class NotificationHelper {
       medicationNames: sortedNames,
     );
 
-    final dayCode = key.alertDate.difference(DateTime(2020, 1, 1)).inDays;
+    final dayCode = calendarDaysBetween(DateTime(2020, 1, 1), key.alertDate);
     final notificationId =
         groupedExpirationIdOffset + (key.daysBefore * 100000) + dayCode;
 
