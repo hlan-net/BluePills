@@ -115,4 +115,11 @@ class DatabaseHelper {
   Future<String?> getDatabasePath() async {
     return await _adapter.getDatabasePath();
   }
+
+  /// Closes the database so its file can be safely replaced.
+  ///
+  /// Call [init] again before using the database afterwards.
+  Future<void> close() async {
+    await _adapter.close();
+  }
 }

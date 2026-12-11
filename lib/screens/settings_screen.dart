@@ -150,6 +150,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       await _backupService.backup();
       if (mounted) {
+        setState(() {});
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(localizations.backupSuccessful),

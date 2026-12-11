@@ -175,4 +175,7 @@ class WebDatabaseAdapter extends DatabaseAdapter {
   Future<String?> getDatabasePath() async {
     return null;
   }
+
+  @override
+  Future<void> close() async {}
 }

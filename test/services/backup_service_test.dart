@@ -1,0 +1,141 @@
+import 'dart:io';
+
+import 'package:bluepills/database/database_adapter.dart';
+import 'package:bluepills/database/database_helper.dart';
+import 'package:bluepills/models/app_config.dart';
+import 'package:bluepills/services/backup_service.dart';
+import 'package:bluepills/services/config_service.dart';
+import 'package:bluepills/services/google_drive_service.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:googleapis/drive/v3.dart' as drive;
+
+class _FakeAdapter extends Fake implements DatabaseAdapter {
+  _FakeAdapter(this.path, this.events);
+
+  final String path;
+  final List<String> events;
+
+  @override
+  Future<void> init() async => events.add('init');
+
+  @override
+  Future<void> close() async => events.add('close');
+
+  @override
+  Future<String?> getDatabasePath() async => path;
+}
+
+class _FakeDriveService extends Fake implements GoogleDriveService {
+  _FakeDriveService(this.events);
+
+  final List<String> events;
+  bool failDownload = false;
+  bool hasBackup = true;
+
+  @override
+  Future<void> uploadBackup(File file) async => events.add('upload');
+
+  @override
+  Future<drive.File?> getBackupMetadata() async =>
+      hasBackup ? (drive.File()..id = 'backup-id') : null;
+
+  @override
+  Future<void> downloadBackup(String fileId, File targetFile) async {
+    events.add('download');
+    if (failDownload) {
+      await targetFile.writeAsString('partial');
+      throw Exception('network down');
+    }
+    await targetFile.writeAsString('restored');
+  }
+}
+
+class _FakeConfigService extends Fake implements ConfigService {
+  DateTime? lastBackupTime;
+
+  @override
+  AppConfig get config => const AppConfig();
+
+  @override
+  Future<void> updateLastBackupTime([DateTime? time]) async {
+    lastBackupTime = time ?? DateTime.now();
+  }
+}
+
+void main() {
+  late Directory tempDir;
+  late File dbFile;
+  late File journalFile;
+  late File restoreFile;
+  late List<String> events;
+  late _FakeDriveService driveService;
+  late _FakeConfigService configService;
+
+  // BackupService captures its collaborators when the singleton is first
+  // created, so they are installed once and reconfigured per test.
+  setUpAll(() {
+    tempDir = Directory.systemTemp.createTempSync('bluepills_backup_test');
+    final dbPath = '${tempDir.path}/medications.db';
+    dbFile = File(dbPath);
+    journalFile = File('$dbPath-journal');
+    restoreFile = File('$dbPath.restore');
+    events = [];
+    driveService = _FakeDriveService(events);
+    configService = _FakeConfigService();
+    GoogleDriveService.instance = driveService;
+    ConfigService.instance = configService;
+    DatabaseHelper.instance = DatabaseHelper.withAdapter(
+      _FakeAdapter(dbPath, events),
+    );
+  });
+
+  setUp(() {
+    events.clear();
+    driveService
+      ..failDownload = false
+      ..hasBackup = true;
+    configService.lastBackupTime = null;
+    dbFile.writeAsStringSync('original');
+  });
+
+  tearDownAll(() {
+    tempDir.deleteSync(recursive: true);
+  });
+
+  test('backup uploads the database and records the backup time', () async {
+    await BackupService().backup();
+
+    expect(events, ['upload']);
+    expect(configService.lastBackupTime, isNotNull);
+  });
+
+  test('restore swaps the database in while it is closed', () async {
+    journalFile.writeAsStringSync('stale journal');
+
+    final restored = await BackupService().restore();
+
+    expect(restored, isTrue);
+    expect(events, ['download', 'close', 'init']);
+    expect(dbFile.readAsStringSync(), 'restored');
+    expect(journalFile.existsSync(), isFalse);
+    expect(restoreFile.existsSync(), isFalse);
+  });
+
+  test('failed download leaves the existing database untouched', () async {
+    driveService.failDownload = true;
+
+    await expectLater(BackupService().restore(), throwsException);
+
+    expect(dbFile.readAsStringSync(), 'original');
+    expect(restoreFile.existsSync(), isFalse);
+    expect(events, ['download']);
+  });
+
+  test('restore returns false when no backup exists', () async {
+    driveService.hasBackup = false;
+
+    expect(await BackupService().restore(), isFalse);
+    expect(dbFile.readAsStringSync(), 'original');
+    expect(events, isEmpty);
+  });
+}

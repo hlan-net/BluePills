@@ -65,6 +65,7 @@ class BackupService {
     }
 
     await _driveService.uploadBackup(file);
+    await _configService.updateLastBackupTime();
   }
 
   /// Restores the database from a Google Drive backup.
@@ -72,6 +73,10 @@ class BackupService {
   /// Downloads the backup file from Google Drive and replaces the local
   /// database with the backup contents. Returns true if a backup was found
   /// and restored successfully, false if no backup exists.
+  ///
+  /// The backup is downloaded to a temporary file and only swapped in once
+  /// the download has completed; the database is closed for the swap and
+  /// reopened afterwards.
   ///
   /// Throws an [Exception] if:
   /// - Restore is not supported on the current platform
@@ -87,9 +92,34 @@ class BackupService {
       return false; // No backup found
     }
 
-    final file = File(dbPath);
+    // Download next to the live database first so that a failed or partial
+    // download can never leave the user with a truncated database.
+    final tempFile = File('$dbPath.restore');
+    try {
+      await _driveService.downloadBackup(metadata.id!, tempFile);
 
-    await _driveService.downloadBackup(metadata.id!, file);
+      // The database must not be open while its file is swapped, otherwise
+      // the open connection keeps reading and writing the replaced file.
+      await _dbHelper.close();
+      try {
+        // Journals belong to the old database and must not be replayed
+        // against the restored one.
+        for (final suffix in const ['-journal', '-wal', '-shm']) {
+          final sidecar = File('$dbPath$suffix');
+          if (await sidecar.exists()) {
+            await sidecar.delete();
+          }
+        }
+        await tempFile.rename(dbPath);
+      } finally {
+        await _dbHelper.init();
+      }
+    } catch (e) {
+      if (await tempFile.exists()) {
+        await tempFile.delete();
+      }
+      rethrow;
+    }
 
     return true;
   }

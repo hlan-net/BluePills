@@ -464,7 +464,8 @@ class _MedicationListScreenState extends State<MedicationListScreen>
       context,
       MaterialPageRoute(builder: (context) => const SettingsScreen()),
     );
-    if (mounted) setState(() {});
+    // Import and restore in settings change the stored medications.
+    if (mounted) _refreshMedicationList();
   }
 
   Future<void> _performSync(

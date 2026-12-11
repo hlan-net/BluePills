@@ -63,4 +63,9 @@ abstract class DatabaseAdapter {
 
   /// Returns the file path of the database, or null if not applicable (e.g. Web).
   Future<String?> getDatabasePath();
+
+  /// Closes the underlying storage so its file can be safely replaced.
+  ///
+  /// [init] must be called again before the adapter is used afterwards.
+  Future<void> close();
 }

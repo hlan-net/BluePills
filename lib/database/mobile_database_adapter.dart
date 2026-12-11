@@ -250,6 +250,13 @@ class MobileDatabaseAdapter extends DatabaseAdapter {
     });
   }
 
+  @override
+  Future<void> close() async {
+    final db = _database;
+    _database = null;
+    await db?.close();
+  }
+
   Future<Database> get database async {
     if (_database != null) return _database!;
     _database = await _initDatabase();
