@@ -46,6 +46,9 @@ class ImportService {
       final result = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['json'],
+        // Bytes are only populated by default on web. Without this the
+        // import silently does nothing on mobile and desktop.
+        withData: true,
       );
 
       if (result != null && result.files.single.bytes != null) {
