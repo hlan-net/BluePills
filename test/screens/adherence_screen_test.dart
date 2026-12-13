@@ -89,14 +89,33 @@ void main() {
     expect(adherence([med], dailyLogs(1, 6)), 100.0);
   });
 
-  test('ignores as-needed doses and never exceeds 100%', () {
+  test('ignores as-needed doses', () {
     final scheduled = medication(id: 1);
     final asNeeded = medication(id: 2, isAsNeeded: true);
 
     expect(adherence([scheduled, asNeeded], dailyLogs(2, 6)), 0.0);
+  });
+
+  test('counts at most the scheduled doses for each day', () {
+    final once = medication(id: 1);
+    final twice = medication(id: 2, frequency: Frequency.twiceDaily);
+    final yesterday = now.subtract(const Duration(days: 1));
+    List<MedicationLog> logsOnOneDay(int medicationId, int count) => [
+      for (var i = 0; i < count; i++)
+        MedicationLog(
+          medicationId: medicationId,
+          timestamp: yesterday.add(Duration(minutes: i)),
+        ),
+    ];
+
+    // Seven doses logged on one day cover that day only: 1 of 7.
+    expect(adherence([once], logsOnOneDay(1, 7)), closeTo(14.29, 0.01));
+    // Twice daily: 2 of 14.
+    expect(adherence([twice], logsOnOneDay(2, 7)), closeTo(14.29, 0.01));
+    // Extra doses on six days do not make up for the seventh.
     expect(
-      adherence([scheduled], [...dailyLogs(1, 6), ...dailyLogs(1, 6)]),
-      100.0,
+      adherence([once], [...dailyLogs(1, 6), ...dailyLogs(1, 6)]),
+      closeTo(85.71, 0.01),
     );
   });
 }

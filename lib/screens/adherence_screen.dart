@@ -20,7 +20,8 @@ import 'package:bluepills/utils/calendar_days.dart';
 /// structured frequency pattern or the simple frequency setting. Days before
 /// a medication was created are not counted, and as-needed medications are
 /// ignored for both expected and taken doses. A logged dose counts as taken
-/// only when its medication was scheduled on the day of the log.
+/// only when its medication was scheduled on the day of the log, and each day
+/// counts at most the doses scheduled for it.
 @visibleForTesting
 double calculateAdherence({
   required List<Medication> medications,
@@ -56,13 +57,26 @@ double calculateAdherence({
     return 100.0;
   }
 
-  final takenDoses = logs.where((log) {
+  // Logged doses per medication and calendar day.
+  final loggedPerDay = <(int?, int, int, int), int>{};
+  for (final log in logs) {
     final medication = scheduled[log.medicationId];
-    return medication != null &&
-        log.timestamp.isAfter(startDate) &&
-        log.timestamp.isBefore(now) &&
-        isScheduledOn(medication, log.timestamp);
-  }).length;
+    if (medication == null ||
+        !log.timestamp.isAfter(startDate) ||
+        !log.timestamp.isBefore(now) ||
+        !isScheduledOn(medication, log.timestamp)) {
+      continue;
+    }
+    final day = log.timestamp;
+    final key = (log.medicationId, day.year, day.month, day.day);
+    loggedPerDay[key] = (loggedPerDay[key] ?? 0) + 1;
+  }
+
+  // A day contributes at most the doses scheduled for it.
+  var takenDoses = 0;
+  loggedPerDay.forEach((key, count) {
+    takenDoses += math.min(count, scheduled[key.$1]!.requiredDosesPerDay);
+  });
 
   return math.min(takenDoses / expectedDoses * 100, 100.0);
 }
