@@ -21,7 +21,7 @@ class ImportService {
 
   ImportService._internal();
 
-  final DatabaseHelper _databaseHelper = DatabaseHelper();
+  DatabaseHelper get _databaseHelper => DatabaseHelper();
 
   /// Parses an export file into medications ready to be inserted.
   ///
@@ -84,13 +84,35 @@ class ImportService {
       final medications = parseMedications(
         utf8.decode(await file.readAsBytes()),
       );
-      for (final medication in medications) {
-        await _databaseHelper.insertMedication(medication);
-      }
+      await insertAll(medications);
       return true;
     } catch (e) {
       // Handle exceptions
       debugPrint('Error importing medications: $e');
+      rethrow;
+    }
+  }
+
+  /// Stores [medications] as one unit.
+  ///
+  /// If storing any entry fails, the entries stored so far are removed again
+  /// before the error is rethrown, so an import either adds every medication
+  /// or none.
+  @visibleForTesting
+  Future<void> insertAll(List<Medication> medications) async {
+    final insertedIds = <int>[];
+    try {
+      for (final medication in medications) {
+        insertedIds.add(await _databaseHelper.insertMedication(medication));
+      }
+    } catch (_) {
+      for (final id in insertedIds) {
+        try {
+          await _databaseHelper.deleteMedication(id);
+        } catch (e) {
+          debugPrint('Error undoing imported medication: $e');
+        }
+      }
       rethrow;
     }
   }

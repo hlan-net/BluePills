@@ -402,6 +402,15 @@ class MockImportService extends _i1.Mock implements _i14.ImportService {
             returnValueForMissingStub: _i5.Future<bool>.value(false),
           )
           as _i5.Future<bool>);
+
+  @override
+  _i5.Future<void> insertAll(List<_i7.Medication>? medications) =>
+      (super.noSuchMethod(
+            Invocation.method(#insertAll, [medications]),
+            returnValue: _i5.Future<void>.value(),
+            returnValueForMissingStub: _i5.Future<void>.value(),
+          )
+          as _i5.Future<void>);
 }
 
 /// A class which mocks [NotificationHelper].

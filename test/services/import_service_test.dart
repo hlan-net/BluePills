@@ -1,11 +1,15 @@
 import 'dart:convert';
 
+import 'package:bluepills/database/database_helper.dart';
 import 'package:bluepills/l10n/en/app_localizations_en.dart';
 import 'package:bluepills/models/frequency.dart';
 import 'package:bluepills/models/frequency_pattern.dart';
 import 'package:bluepills/models/medication.dart';
 import 'package:bluepills/services/import_service.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mockito/mockito.dart';
+
+import '../widget_test.mocks.dart';
 
 void main() {
   final service = ImportService();
@@ -62,6 +66,55 @@ void main() {
 
       expect(medication.frequency, Frequency.onceDaily);
       expect(medication.frequencyPattern!.type, FrequencyType.daily);
+    });
+  });
+
+  group('insertAll', () {
+    late MockDatabaseAdapter adapter;
+    late DatabaseHelper originalHelper;
+
+    setUp(() {
+      adapter = MockDatabaseAdapter();
+      originalHelper = DatabaseHelper();
+      DatabaseHelper.instance = DatabaseHelper.withAdapter(adapter);
+    });
+
+    tearDown(() => DatabaseHelper.instance = originalHelper);
+
+    List<Medication> parsed(List<String> names) {
+      return service.parseMedications(
+        jsonEncode([for (final name in names) exported(name: name)]),
+      );
+    }
+
+    test('stores every medication', () async {
+      when(adapter.insertMedication(any)).thenAnswer((_) async => 1);
+
+      await service.insertAll(parsed(['Ibuprofen', 'Aspirin']));
+
+      verify(adapter.insertMedication(any)).called(2);
+      verifyNever(adapter.deleteMedication(any));
+    });
+
+    test('removes what it stored when a later entry fails', () async {
+      var nextId = 10;
+      when(adapter.insertMedication(any)).thenAnswer((invocation) async {
+        final medication = invocation.positionalArguments.single as Medication;
+        if (medication.name == 'Broken') {
+          throw Exception('storage unavailable');
+        }
+        return nextId++;
+      });
+      when(adapter.deleteMedication(any)).thenAnswer((_) async => 1);
+
+      await expectLater(
+        service.insertAll(parsed(['Ibuprofen', 'Aspirin', 'Broken', 'Late'])),
+        throwsException,
+      );
+
+      verify(adapter.deleteMedication(10)).called(1);
+      verify(adapter.deleteMedication(11)).called(1);
+      verify(adapter.insertMedication(any)).called(3);
     });
   });
 
