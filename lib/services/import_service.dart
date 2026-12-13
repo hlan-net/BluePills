@@ -45,7 +45,13 @@ class ImportService {
       if (map['name'] is! String || map['dosage'] is! String) {
         throw const FormatException('Medication is missing name or dosage');
       }
-      return Medication.fromMap(map)..id = null;
+      // An imported entry is a new local medication that has not been
+      // synced from this device yet.
+      return Medication.fromMap(map)
+        ..id = null
+        ..remoteId = null
+        ..lastSynced = null
+        ..needsSync = true;
     }).toList();
   }
 

@@ -37,6 +37,19 @@ void main() {
       expect(medications.first.frequency, Frequency.twiceDaily);
     });
 
+    test('imports synced entries as new, unsynced medications', () {
+      final synced = exported()
+        ..['remoteId'] = 'abc'
+        ..['lastSynced'] = DateTime(2025, 2, 1).toIso8601String()
+        ..['needsSync'] = 0;
+
+      final medication = service.parseMedications(jsonEncode([synced])).single;
+
+      expect(medication.remoteId, isNull);
+      expect(medication.lastSynced, isNull);
+      expect(medication.needsSync, isTrue);
+    });
+
     test('rejects content that is not a list of medications', () {
       expect(
         () => service.parseMedications('{"name": "x"}'),
