@@ -55,12 +55,8 @@ class SyncService {
       for (final medication in localMedicationsNeedingSync) {
         final success = await _atProtocolService.syncMedication(medication);
         if (success) {
-          // Mark as synced locally
-          final updatedMedication = medication.copyWith(
-            needsSync: false,
-            lastSynced: DateTime.now(),
-          );
-          await _databaseHelper.updateMedication(updatedMedication);
+          // Mark as synced locally, unless it was changed during the upload
+          await _databaseHelper.markMedicationSynced(medication);
         }
       }
 
@@ -157,12 +153,8 @@ class SyncService {
     try {
       final success = await _atProtocolService.syncMedication(medication);
       if (success) {
-        // Update local medication to mark as synced
-        final updatedMedication = medication.copyWith(
-          needsSync: false,
-          lastSynced: DateTime.now(),
-        );
-        await _databaseHelper.updateMedication(updatedMedication);
+        // Mark as synced locally, unless it was changed during the upload
+        await _databaseHelper.markMedicationSynced(medication);
       }
       return success;
     } catch (e) {

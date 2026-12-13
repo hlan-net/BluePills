@@ -12,6 +12,9 @@ class _FakeATProtocolService extends Fake implements ATProtocolService {
   List<Medication> remote = [];
   final List<Medication> uploaded = [];
 
+  /// Runs while an upload is in flight.
+  Future<void> Function(Medication medication)? duringUpload;
+
   @override
   bool get isAuthenticated => true;
 
@@ -21,6 +24,7 @@ class _FakeATProtocolService extends Fake implements ATProtocolService {
   @override
   Future<bool> syncMedication(Medication medication) async {
     uploaded.add(medication);
+    await duringUpload?.call(medication);
     return true;
   }
 }
@@ -54,6 +58,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     atProtocolService
       ..remote = []
+      ..duringUpload = null
       ..uploaded.clear();
     await helper.init();
   });
@@ -119,5 +124,41 @@ void main() {
     expect(local.quantity, 10);
     expect(local.needsSync, isFalse);
     expect(local.lastSynced, isNotNull);
+  });
+
+  test('a dose taken during the upload stays queued for sync', () async {
+    await helper.insertMedication(
+      build(quantity: 10, updatedAt: DateTime(2025, 3, 1), synced: false),
+    );
+    atProtocolService.duringUpload = (medication) async {
+      await helper.recordDose(medication);
+    };
+
+    expect(await SyncService().performFullSync(), isTrue);
+
+    final local = (await helper.getMedications()).single;
+    expect(atProtocolService.uploaded.single.quantity, 10);
+    expect(local.quantity, 9);
+    expect(local.needsSync, isTrue);
+  });
+
+  test('a single sync keeps a change made during the upload', () async {
+    final id = await helper.insertMedication(
+      build(quantity: 10, updatedAt: DateTime(2025, 3, 1), synced: false),
+    );
+    atProtocolService.duringUpload = (medication) async {
+      await helper.recordDose(medication);
+    };
+
+    expect(
+      await SyncService().syncSingleMedication(
+        (await helper.getMedication(id))!,
+      ),
+      isTrue,
+    );
+
+    final local = (await helper.getMedications()).single;
+    expect(local.quantity, 9);
+    expect(local.needsSync, isTrue);
   });
 }
