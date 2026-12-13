@@ -72,23 +72,18 @@ class ImportService {
   Future<bool> importMedications() async {
     try {
       // Use file_picker to select a file
-      final result = await FilePicker.pickFiles(
+      final file = await FilePicker.pickFile(
         type: FileType.custom,
         allowedExtensions: ['json'],
-        // Bytes are only populated by default on web. Without this the
-        // import silently does nothing on mobile and desktop.
-        withData: true,
       );
 
-      if (result == null) {
+      if (file == null) {
         return false;
       }
-      final bytes = result.files.single.bytes;
-      if (bytes == null) {
-        throw const FormatException('Could not read the selected file');
-      }
 
-      final medications = parseMedications(utf8.decode(bytes));
+      final medications = parseMedications(
+        utf8.decode(await file.readAsBytes()),
+      );
       for (final medication in medications) {
         await _databaseHelper.insertMedication(medication);
       }
