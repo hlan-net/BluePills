@@ -103,14 +103,29 @@ class BackupService {
       await _dbHelper.close();
       try {
         // Journals belong to the old database and must not be replayed
-        // against the restored one.
-        for (final suffix in const ['-journal', '-wal', '-shm']) {
-          final sidecar = File('$dbPath$suffix');
-          if (await sidecar.exists()) {
-            await sidecar.delete();
+        // against the restored one, so they are set aside together with it.
+        // The old files are only removed once the restored database is in
+        // place; if the swap fails they are moved back.
+        const asideSuffix = '.pre-restore';
+        final setAside = <String>[];
+        try {
+          for (final suffix in const ['', '-journal', '-wal', '-shm']) {
+            final file = File('$dbPath$suffix');
+            if (await file.exists()) {
+              await file.rename('$dbPath$suffix$asideSuffix');
+              setAside.add('$dbPath$suffix');
+            }
           }
+          await tempFile.rename(dbPath);
+        } catch (_) {
+          for (final path in setAside) {
+            await File('$path$asideSuffix').rename(path);
+          }
+          rethrow;
         }
-        await tempFile.rename(dbPath);
+        for (final path in setAside) {
+          await File('$path$asideSuffix').delete();
+        }
       } finally {
         await _dbHelper.init();
       }

@@ -30,6 +30,7 @@ class _FakeDriveService extends Fake implements GoogleDriveService {
 
   final List<String> events;
   bool failDownload = false;
+  bool writeNothing = false;
   bool hasBackup = true;
 
   @override
@@ -42,6 +43,9 @@ class _FakeDriveService extends Fake implements GoogleDriveService {
   @override
   Future<void> downloadBackup(String fileId, File targetFile) async {
     events.add('download');
+    if (writeNothing) {
+      return;
+    }
     if (failDownload) {
       await targetFile.writeAsString('partial');
       throw Exception('network down');
@@ -93,7 +97,11 @@ void main() {
     events.clear();
     driveService
       ..failDownload = false
+      ..writeNothing = false
       ..hasBackup = true;
+    if (journalFile.existsSync()) {
+      journalFile.deleteSync();
+    }
     configService.lastBackupTime = null;
     dbFile.writeAsStringSync('original');
   });
@@ -129,6 +137,22 @@ void main() {
     expect(dbFile.readAsStringSync(), 'original');
     expect(restoreFile.existsSync(), isFalse);
     expect(events, ['download']);
+  });
+
+  test('failed swap puts the existing database and journal back', () async {
+    journalFile.writeAsStringSync('journal');
+    // Without a downloaded file there is nothing to move into place.
+    driveService.writeNothing = true;
+
+    await expectLater(BackupService().restore(), throwsA(anything));
+
+    expect(dbFile.readAsStringSync(), 'original');
+    expect(journalFile.readAsStringSync(), 'journal');
+    expect(tempDir.listSync().map((f) => f.uri.pathSegments.last).toSet(), {
+      'medications.db',
+      'medications.db-journal',
+    });
+    expect(events, ['download', 'close', 'init']);
   });
 
   test('restore returns false when no backup exists', () async {
