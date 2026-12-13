@@ -588,6 +588,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String syncFailed(String error) => 'Synchronisierung fehlgeschlagen: $error';
 
   @override
+  String get unknownError => 'Unbekannter Fehler';
+
+  @override
   String get blueskySyncEnabledSuccessfully =>
       'BlueSky-Synchronisierung aktiviert';
 

@@ -205,6 +205,7 @@ abstract class AppLocalizations {
   String get clearExpirationDate;
   String get syncCompletedSuccessfully;
   String syncFailed(String error);
+  String get unknownError;
   String get blueskySyncEnabledSuccessfully;
   String failedToEnableSync(String error);
   String get blueskySyncDisabled;

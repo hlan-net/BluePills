@@ -209,7 +209,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           success
               ? localizations.syncCompletedSuccessfully
               : localizations.syncFailed(
-                  _syncService.lastError ?? 'Unknown error',
+                  _syncService.lastError ?? localizations.unknownError,
                 ),
         ),
         backgroundColor: success ? Colors.green : Colors.red,

@@ -585,6 +585,9 @@ class AppLocalizationsFi extends AppLocalizations {
   String syncFailed(String error) => 'Synkronointi epäonnistui: $error';
 
   @override
+  String get unknownError => 'Tuntematon virhe';
+
+  @override
   String get blueskySyncEnabledSuccessfully =>
       'BlueSky-synkronointi otettu käyttöön';
 
