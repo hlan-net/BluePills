@@ -87,34 +87,29 @@ void main() {
       );
     }
 
-    test('stores every medication', () async {
-      when(adapter.insertMedication(any)).thenAnswer((_) async => 1);
+    test('hands every medication to storage as one batch', () async {
+      when(adapter.insertMedications(any)).thenAnswer((_) async => [1, 2]);
 
       await service.insertAll(parsed(['Ibuprofen', 'Aspirin']));
 
-      verify(adapter.insertMedication(any)).called(2);
-      verifyNever(adapter.deleteMedication(any));
+      final batch =
+          verify(adapter.insertMedications(captureAny)).captured.single
+              as List<Medication>;
+      expect(batch.map((m) => m.name), ['Ibuprofen', 'Aspirin']);
+      verifyNever(adapter.insertMedication(any));
     });
 
-    test('removes what it stored when a later entry fails', () async {
-      var nextId = 10;
-      when(adapter.insertMedication(any)).thenAnswer((invocation) async {
-        final medication = invocation.positionalArguments.single as Medication;
-        if (medication.name == 'Broken') {
-          throw Exception('storage unavailable');
-        }
-        return nextId++;
-      });
-      when(adapter.deleteMedication(any)).thenAnswer((_) async => 1);
+    test('passes a storage failure on to the caller', () async {
+      when(
+        adapter.insertMedications(any),
+      ).thenThrow(Exception('storage unavailable'));
 
       await expectLater(
-        service.insertAll(parsed(['Ibuprofen', 'Aspirin', 'Broken', 'Late'])),
+        service.insertAll(parsed(['Ibuprofen', 'Aspirin'])),
         throwsException,
       );
 
-      verify(adapter.deleteMedication(10)).called(1);
-      verify(adapter.deleteMedication(11)).called(1);
-      verify(adapter.insertMedication(any)).called(3);
+      verifyNever(adapter.insertMedication(any));
     });
   });
 

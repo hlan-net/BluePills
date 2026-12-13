@@ -444,11 +444,6 @@ void main() {
     when(
       mockDatabaseAdapter.getMedicationLogsForToday(),
     ).thenAnswer((_) async => []);
-    when(mockDatabaseAdapter.updateMedication(any)).thenAnswer((_) async => 1);
-    when(
-      mockDatabaseAdapter.insertMedicationLog(any),
-    ).thenAnswer((_) async => 1);
-
     await tester.pumpWidget(createTestWidget(const MedicationListScreen()));
     await tester.pumpAndSettle();
 
@@ -470,9 +465,8 @@ void main() {
     await tester.pumpAndSettle();
 
     final updatedMed =
-        verify(mockDatabaseAdapter.updateMedication(captureAny)).captured.single
+        verify(mockDatabaseAdapter.recordDose(captureAny, any)).captured.single
             as Medication;
-    verify(mockDatabaseAdapter.insertMedicationLog(any)).called(1);
     expect(updatedMed.quantity, 1);
     expect(find.text('Logged dose for Painkiller'), findsOneWidget);
   });
@@ -511,7 +505,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    verifyNever(mockDatabaseAdapter.updateMedication(any));
+    verifyNever(mockDatabaseAdapter.recordDose(any, any));
     expect(find.text('No Antibiotic left in stock'), findsOneWidget);
   });
 

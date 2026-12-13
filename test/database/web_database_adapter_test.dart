@@ -41,6 +41,39 @@ void main() {
     expect(await adapter.deleteMedication(firstId), 0);
   });
 
+  test('insertMedications stores a batch with consecutive ids', () async {
+    await adapter.insertMedication(buildMedication('Existing'));
+    final batch = [buildMedication('First'), buildMedication('Second')];
+
+    final ids = await adapter.insertMedications(batch);
+
+    expect(ids, [2, 3]);
+    expect(batch.map((m) => m.id), [2, 3]);
+    expect((await adapter.getMedications()).map((m) => m.name), [
+      'Existing',
+      'First',
+      'Second',
+    ]);
+  });
+
+  test('recordDose keeps the stock when the log cannot be stored', () async {
+    final id = await adapter.insertMedication(buildMedication('Dose'));
+    final stored = (await adapter.getMedication(id))!;
+    // Unreadable log storage makes writing the log entry fail.
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('medication_logs', 'not json');
+
+    await expectLater(
+      adapter.recordDose(
+        stored.copyWith(quantity: 9),
+        MedicationLog(medicationId: id, timestamp: DateTime(2025, 3, 1)),
+      ),
+      throwsFormatException,
+    );
+
+    expect((await adapter.getMedication(id))!.quantity, 10);
+  });
+
   test('persists data across adapter instances', () async {
     await adapter.insertMedication(buildMedication('Persisted'));
 

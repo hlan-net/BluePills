@@ -163,6 +163,18 @@ class MobileDatabaseAdapter extends DatabaseAdapter {
   }
 
   @override
+  Future<List<int>> insertMedications(List<Medication> medications) async {
+    final db = await database;
+    return await db.transaction((txn) async {
+      final ids = <int>[];
+      for (final medication in medications) {
+        ids.add(await txn.insert('medications', medication.toMap()));
+      }
+      return ids;
+    });
+  }
+
+  @override
   Future<List<Medication>> getMedications() async {
     final db = await database;
     final List<Map<String, dynamic>> maps = await db.query('medications');
@@ -192,6 +204,20 @@ class MobileDatabaseAdapter extends DatabaseAdapter {
   Future<int> insertMedicationLog(MedicationLog log) async {
     final db = await database;
     return await db.insert('medication_logs', log.toMap());
+  }
+
+  @override
+  Future<void> recordDose(Medication medication, MedicationLog log) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      await txn.update(
+        'medications',
+        medication.toMap(),
+        where: 'id = ?',
+        whereArgs: [medication.id],
+      );
+      await txn.insert('medication_logs', log.toMap());
+    });
   }
 
   @override

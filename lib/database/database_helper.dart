@@ -86,6 +86,12 @@ class DatabaseHelper {
     return await _adapter.deleteMedication(id);
   }
 
+  /// Inserts all [medications] as one unit: either every entry is stored
+  /// or none is. Returns the IDs of the inserted medications, in order.
+  Future<List<int>> insertMedications(List<Medication> medications) async {
+    return await _adapter.insertMedications(medications);
+  }
+
   /// Inserts a new medication log entry into the database.
   Future<int> insertMedicationLog(MedicationLog log) async {
     return await _adapter.insertMedicationLog(log);
@@ -94,7 +100,8 @@ class DatabaseHelper {
   /// Records one taken dose of [medication].
   ///
   /// Decrements the stock by one, writes a dose log entry and marks the
-  /// medication as changed so the new quantity is picked up by sync.
+  /// medication as changed so the new quantity is picked up by sync. The
+  /// stock change and the log entry are stored as one unit.
   /// Returns the stored medication. The caller is responsible for checking
   /// that there is stock left.
   Future<Medication> recordDose(
@@ -105,8 +112,8 @@ class DatabaseHelper {
     final updated = medication
         .copyWith(quantity: medication.quantity - 1)
         .markedAsChanged(now: timestamp);
-    await _adapter.updateMedication(updated);
-    await _adapter.insertMedicationLog(
+    await _adapter.recordDose(
+      updated,
       MedicationLog(medicationId: medication.id!, timestamp: timestamp),
     );
     return updated;

@@ -27,6 +27,12 @@ abstract class DatabaseAdapter {
   /// Returns the ID of the inserted medication.
   Future<int> insertMedication(Medication medication);
 
+  /// Inserts all [medications] as one unit: either every entry is stored
+  /// or none is.
+  ///
+  /// Returns the IDs of the inserted medications, in order.
+  Future<List<int>> insertMedications(List<Medication> medications);
+
   /// Retrieves all medications from the database.
   ///
   /// Returns a list of all stored medications.
@@ -44,6 +50,10 @@ abstract class DatabaseAdapter {
 
   /// Inserts a new medication log entry into the database.
   Future<int> insertMedicationLog(MedicationLog log);
+
+  /// Stores the updated [medication] together with the dose [log] as one
+  /// unit: either both are written or neither is.
+  Future<void> recordDose(Medication medication, MedicationLog log);
 
   /// Retrieves all medication log entries for a given medication ID.
   Future<List<MedicationLog>> getMedicationLogs(int medicationId);

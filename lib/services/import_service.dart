@@ -93,27 +93,10 @@ class ImportService {
     }
   }
 
-  /// Stores [medications] as one unit.
-  ///
-  /// If storing any entry fails, the entries stored so far are removed again
-  /// before the error is rethrown, so an import either adds every medication
-  /// or none.
+  /// Stores [medications] as one unit: an import either adds every
+  /// medication or none.
   @visibleForTesting
   Future<void> insertAll(List<Medication> medications) async {
-    final insertedIds = <int>[];
-    try {
-      for (final medication in medications) {
-        insertedIds.add(await _databaseHelper.insertMedication(medication));
-      }
-    } catch (_) {
-      for (final id in insertedIds) {
-        try {
-          await _databaseHelper.deleteMedication(id);
-        } catch (e) {
-          debugPrint('Error undoing imported medication: $e');
-        }
-      }
-      rethrow;
-    }
+    await _databaseHelper.insertMedications(medications);
   }
 }

@@ -30,20 +30,34 @@ class WebDatabaseAdapter extends DatabaseAdapter {
 
   @override
   Future<int> insertMedication(Medication medication) async {
-    final List<Map<String, dynamic>> medications = _getFromLocalStorage();
+    return (await insertMedications([medication])).single;
+  }
+
+  @override
+  Future<List<int>> insertMedications(List<Medication> medications) async {
+    final List<Map<String, dynamic>> stored = _getFromLocalStorage();
     // Like SQLite's AUTOINCREMENT, never hand out an id that was used before.
     // Dose logs outlive their medication, so reusing the id of a deleted
     // medication would attach its old logs to the new one.
     final usedIds = [
-      ...medications.map<int>((m) => m['id'] as int),
+      ...stored.map<int>((m) => m['id'] as int),
       ..._getLogsFromLocalStorage().map<int>((l) => l['medicationId'] as int),
     ];
-    final newId = usedIds.fold<int>(0, (a, b) => a > b ? a : b) + 1;
-    medication.id = newId;
-    final Map<String, dynamic> medicationMap = medication.toMap();
-    medications.add(medicationMap);
-    await _saveToLocalStorage(medications);
-    return newId;
+    var lastId = usedIds.fold<int>(0, (a, b) => a > b ? a : b);
+    final newIds = <int>[];
+    for (final medication in medications) {
+      final map = medication.toMap();
+      map['id'] = ++lastId;
+      stored.add(map);
+      newIds.add(lastId);
+    }
+    // All medications live under one key, so a single write stores the
+    // new entries together.
+    await _saveToLocalStorage(stored);
+    for (var i = 0; i < medications.length; i++) {
+      medications[i].id = newIds[i];
+    }
+    return newIds;
   }
 
   @override
@@ -103,6 +117,24 @@ class WebDatabaseAdapter extends DatabaseAdapter {
     logs.add(logMap);
     await _saveLogsToLocalStorage(logs);
     return newId;
+  }
+
+  @override
+  Future<void> recordDose(Medication medication, MedicationLog log) async {
+    // Medications and logs live under separate keys, so put the previous
+    // medications back if the log cannot be written.
+    final previous = _prefs.getString('medications');
+    await updateMedication(medication);
+    try {
+      await insertMedicationLog(log);
+    } catch (_) {
+      if (previous == null) {
+        await _prefs.remove('medications');
+      } else {
+        await _prefs.setString('medications', previous);
+      }
+      rethrow;
+    }
   }
 
   @override

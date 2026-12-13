@@ -111,6 +111,70 @@ void main() {
     expect(today.single.timestamp, startOfToday);
   });
 
+  test('insertMedications stores a batch and returns its ids', () async {
+    final ids = await adapter.insertMedications([
+      buildMedication(name: 'First'),
+      buildMedication(name: 'Second'),
+    ]);
+
+    expect(ids, hasLength(2));
+    expect((await adapter.getMedication(ids.first))!.name, 'First');
+    expect((await adapter.getMedication(ids.last))!.name, 'Second');
+  });
+
+  test('insertMedications stores nothing when one entry fails', () async {
+    final existingId = await adapter.insertMedication(buildMedication());
+
+    await expectLater(
+      adapter.insertMedications([
+        buildMedication(name: 'First'),
+        // Reusing an id that is already taken makes this entry fail.
+        buildMedication(name: 'Clash')..id = existingId,
+      ]),
+      throwsA(anything),
+    );
+
+    expect((await adapter.getMedications()).map((m) => m.name), ['Ibuprofen']);
+  });
+
+  test('recordDose stores the stock change and the log together', () async {
+    final id = await adapter.insertMedication(buildMedication());
+    final stored = (await adapter.getMedication(id))!;
+    final takenAt = DateTime(2025, 3, 1, 9);
+
+    await adapter.recordDose(
+      stored.copyWith(quantity: 19),
+      MedicationLog(medicationId: id, timestamp: takenAt),
+    );
+
+    expect((await adapter.getMedication(id))!.quantity, 19);
+    expect((await adapter.getMedicationLogs(id)).single.timestamp, takenAt);
+  });
+
+  test('recordDose keeps the stock when the log cannot be stored', () async {
+    final id = await adapter.insertMedication(buildMedication());
+    final stored = (await adapter.getMedication(id))!;
+    final logId = await adapter.insertMedicationLog(
+      MedicationLog(medicationId: id, timestamp: DateTime(2025, 1, 1)),
+    );
+
+    await expectLater(
+      adapter.recordDose(
+        stored.copyWith(quantity: 19),
+        // Reusing an id that is already taken makes the log insert fail.
+        MedicationLog(
+          id: logId,
+          medicationId: id,
+          timestamp: DateTime(2025, 3, 1),
+        ),
+      ),
+      throwsA(anything),
+    );
+
+    expect((await adapter.getMedication(id))!.quantity, 20);
+    expect(await adapter.getMedicationLogs(id), hasLength(1));
+  });
+
   test('fromMap accepts integers that arrive as strings', () {
     final medication = Medication.fromMap({
       'id': 1,
