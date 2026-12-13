@@ -2,26 +2,67 @@ import 'package:bluepills/database/database_helper.dart';
 import 'package:bluepills/database/web_database_adapter.dart';
 import 'package:bluepills/models/frequency.dart';
 import 'package:bluepills/models/medication.dart';
+import 'package:bluepills/services/at_protocol_service.dart';
+import 'package:bluepills/services/config_service.dart';
 import 'package:bluepills/services/sync_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+class _FakeATProtocolService extends Fake implements ATProtocolService {
+  List<Medication> remote = [];
+  final List<Medication> uploaded = [];
+
+  @override
+  bool get isAuthenticated => true;
+
+  @override
+  Future<List<Medication>> fetchMedications() async => remote;
+
+  @override
+  Future<bool> syncMedication(Medication medication) async {
+    uploaded.add(medication);
+    return true;
+  }
+}
+
+class _FakeConfigService extends Fake implements ConfigService {
+  @override
+  bool get isSyncEnabled => true;
+
+  @override
+  bool get hasValidSyncConfig => true;
+
+  @override
+  Future<void> updateLastSyncTime([DateTime? time]) async {}
+}
+
 void main() {
   late DatabaseHelper helper;
+  late _FakeATProtocolService atProtocolService;
 
-  // SyncService captures the database helper when the singleton is first
-  // created, so it is installed once and its storage is reset per test.
+  // SyncService captures its collaborators when the singleton is first
+  // created, so they are installed once and reset per test.
   setUpAll(() {
+    atProtocolService = _FakeATProtocolService();
+    ATProtocolService.instance = atProtocolService;
+    ConfigService.instance = _FakeConfigService();
     helper = DatabaseHelper.withAdapter(WebDatabaseAdapter());
     DatabaseHelper.instance = helper;
   });
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    atProtocolService
+      ..remote = []
+      ..uploaded.clear();
     await helper.init();
   });
 
-  Medication build({required int quantity, required DateTime updatedAt}) {
+  Medication build({
+    required int quantity,
+    required DateTime updatedAt,
+    bool synced = true,
+  }) {
     return Medication(
       remoteId: 'abc',
       name: 'Aspirin',
@@ -29,8 +70,8 @@ void main() {
       quantity: quantity,
       frequency: Frequency.onceDaily,
       reminderTime: DateTime(2025, 1, 1, 8),
-      needsSync: false,
-      lastSynced: DateTime(2025, 1, 1),
+      needsSync: !synced,
+      lastSynced: synced ? DateTime(2025, 1, 1) : null,
       createdAt: DateTime(2025, 1, 1),
       updatedAt: updatedAt,
     );
@@ -61,5 +102,22 @@ void main() {
     ], await helper.getMedications());
 
     expect((await helper.getMedications()).single.quantity, 10);
+  });
+
+  test('a full sync keeps the local stock it has just uploaded', () async {
+    await helper.insertMedication(
+      build(quantity: 10, updatedAt: DateTime(2025, 3, 1), synced: false),
+    );
+    atProtocolService.remote = [
+      build(quantity: 7, updatedAt: DateTime(2025, 2, 1)),
+    ];
+
+    expect(await SyncService().performFullSync(), isTrue);
+
+    final local = (await helper.getMedications()).single;
+    expect(atProtocolService.uploaded.single.quantity, 10);
+    expect(local.quantity, 10);
+    expect(local.needsSync, isFalse);
+    expect(local.lastSynced, isNotNull);
   });
 }

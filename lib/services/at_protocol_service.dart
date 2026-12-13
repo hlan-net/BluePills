@@ -28,10 +28,14 @@ import 'package:bluepills/services/config_service.dart';
 /// final medications = await atService.fetchMedications();
 /// ```
 class ATProtocolService {
-  static final ATProtocolService _instance = ATProtocolService._internal();
+  static ATProtocolService _instance = ATProtocolService._internal();
 
   /// Returns the singleton instance of the ATProtocolService.
   factory ATProtocolService() => _instance;
+
+  /// Sets the singleton instance of the ATProtocolService (used for testing).
+  @visibleForTesting
+  static set instance(ATProtocolService service) => _instance = service;
 
   ATProtocolService._internal();
 

@@ -64,8 +64,12 @@ class SyncService {
         }
       }
 
-      // Step 5: Download and merge remote changes
-      await mergeRemoteMedications(remoteMedications, localMedications);
+      // Step 5: Download and merge remote changes. The local records are
+      // read again so the merge sees the sync state stored by the uploads.
+      await mergeRemoteMedications(
+        remoteMedications,
+        await _databaseHelper.getMedications(),
+      );
 
       // Step 6: Update last sync time
       await _configService.updateLastSyncTime();
