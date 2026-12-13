@@ -116,6 +116,50 @@ void main() {
     expect((await adapter.getMedication(id))!.quantity, 2);
   });
 
+  test('changeMedication applies the change to the stored record', () async {
+    final id = await adapter.insertMedication(buildMedication('Edit'));
+
+    // Both are started before either has finished.
+    final dose = adapter.recordDose(id, DateTime(2025, 3, 1));
+    final edit = adapter.changeMedication(
+      id,
+      (stored) => stored.copyWith(name: 'Renamed'),
+    );
+    await dose;
+
+    expect((await edit)!.quantity, 9);
+    final stored = (await adapter.getMedication(id))!;
+    expect(stored.name, 'Renamed');
+    expect(stored.quantity, 9);
+  });
+
+  test('changeMedication keeps the id of the stored record', () async {
+    final id = await adapter.insertMedication(buildMedication('Edit'));
+
+    final saved = await adapter.changeMedication(
+      id,
+      (stored) => buildMedication('Rebuilt'),
+    );
+
+    expect(saved!.id, id);
+    expect((await adapter.getMedications()).single.name, 'Rebuilt');
+  });
+
+  test('changeMedication writes nothing for a deleted medication', () async {
+    final id = await adapter.insertMedication(buildMedication('Gone'));
+    await adapter.deleteMedication(id);
+    var called = false;
+
+    final saved = await adapter.changeMedication(id, (stored) {
+      called = true;
+      return stored;
+    });
+
+    expect(saved, isNull);
+    expect(called, isFalse);
+    expect(await adapter.getMedications(), isEmpty);
+  });
+
   test('recordDose counts simultaneous doses against the stock', () async {
     final id = await adapter.insertMedication(
       buildMedication('Last one').copyWith(quantity: 1),

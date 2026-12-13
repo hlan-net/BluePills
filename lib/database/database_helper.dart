@@ -120,6 +120,16 @@ class DatabaseHelper {
     return await _adapter.addStock(medication.id!, amount, DateTime.now());
   }
 
+  /// Applies [change] to the medication with [medicationId] as it is stored
+  /// at that moment, reading and writing it as one unit. Returns the stored
+  /// result, or null when the medication no longer exists.
+  Future<Medication?> changeMedication(
+    int medicationId,
+    Medication Function(Medication current) change,
+  ) async {
+    return await _adapter.changeMedication(medicationId, change);
+  }
+
   /// Stores the result of uploading [uploaded]: its remote id is kept, and
   /// it is marked as synced unless the stored record was changed after
   /// [uploaded] was read. Returns whether it was marked as synced.

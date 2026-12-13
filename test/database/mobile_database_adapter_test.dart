@@ -225,6 +225,52 @@ void main() {
     expect(reloaded.remoteId, 'abc');
   });
 
+  test('changeMedication applies the change to the stored record', () async {
+    final id = await adapter.insertMedication(buildMedication());
+    final opened = (await adapter.getMedication(id))!;
+    await adapter.recordDose(id, DateTime(2025, 3, 1));
+
+    final saved = await adapter.changeMedication(
+      id,
+      (stored) => stored.copyWith(name: 'Renamed'),
+    );
+
+    expect(opened.quantity, 20);
+    expect(saved!.quantity, 19);
+    final stored = (await adapter.getMedication(id))!;
+    expect(stored.name, 'Renamed');
+    expect(stored.quantity, 19);
+  });
+
+  test('changeMedication keeps the id of the stored record', () async {
+    final id = await adapter.insertMedication(buildMedication());
+    await adapter.insertMedication(buildMedication(name: 'Other'));
+
+    final saved = await adapter.changeMedication(
+      id,
+      (stored) => buildMedication(name: 'Rebuilt'),
+    );
+
+    expect(saved!.id, id);
+    expect((await adapter.getMedication(id))!.name, 'Rebuilt');
+    expect(await adapter.getMedications(), hasLength(2));
+  });
+
+  test('changeMedication writes nothing for a deleted medication', () async {
+    final id = await adapter.insertMedication(buildMedication());
+    await adapter.deleteMedication(id);
+    var called = false;
+
+    final saved = await adapter.changeMedication(id, (stored) {
+      called = true;
+      return stored;
+    });
+
+    expect(saved, isNull);
+    expect(called, isFalse);
+    expect(await adapter.getMedications(), isEmpty);
+  });
+
   test('recordDose records nothing for an unknown medication', () async {
     expect(await adapter.recordDose(404, DateTime(2025, 3, 1)), isNull);
     expect(await adapter.getAllLogs(), isEmpty);

@@ -179,6 +179,22 @@ class WebDatabaseAdapter extends DatabaseAdapter {
   }
 
   @override
+  Future<Medication?> changeMedication(
+    int medicationId,
+    Medication Function(Medication current) change,
+  ) {
+    return _inOrder(() async {
+      final current = await getMedication(medicationId);
+      if (current == null) {
+        return null;
+      }
+      final updated = change(current)..id = medicationId;
+      await _updateMedication(updated);
+      return updated;
+    });
+  }
+
+  @override
   Future<bool> markMedicationSynced(Medication uploaded, DateTime syncedAt) {
     return _inOrder(() async {
       final id = uploaded.id;

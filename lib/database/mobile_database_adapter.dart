@@ -275,6 +275,32 @@ class MobileDatabaseAdapter extends DatabaseAdapter {
   }
 
   @override
+  Future<Medication?> changeMedication(
+    int medicationId,
+    Medication Function(Medication current) change,
+  ) async {
+    final db = await database;
+    return await db.transaction((txn) async {
+      final rows = await txn.query(
+        'medications',
+        where: 'id = ?',
+        whereArgs: [medicationId],
+      );
+      if (rows.isEmpty) {
+        return null;
+      }
+      final updated = change(Medication.fromMap(rows.first))..id = medicationId;
+      await txn.update(
+        'medications',
+        updated.toMap(),
+        where: 'id = ?',
+        whereArgs: [medicationId],
+      );
+      return updated;
+    });
+  }
+
+  @override
   Future<bool> markMedicationSynced(
     Medication uploaded,
     DateTime syncedAt,

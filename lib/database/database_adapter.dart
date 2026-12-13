@@ -73,6 +73,18 @@ abstract class DatabaseAdapter {
     DateTime changedAt,
   );
 
+  /// Applies [change] to the medication with [medicationId] as it is
+  /// stored at that moment.
+  ///
+  /// The stored record is read, passed to [change] and the result written
+  /// as one unit. The id of the stored record is kept. Returns the stored
+  /// result, or null without calling [change] when the medication does not
+  /// exist.
+  Future<Medication?> changeMedication(
+    int medicationId,
+    Medication Function(Medication current) change,
+  );
+
   /// Stores the result of uploading [uploaded] at [syncedAt].
   ///
   /// The remote id of [uploaded] is always stored. The medication is marked
