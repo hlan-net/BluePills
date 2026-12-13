@@ -99,24 +99,17 @@ class DatabaseHelper {
 
   /// Records one taken dose of [medication].
   ///
-  /// Decrements the stock by one, writes a dose log entry and marks the
-  /// medication as changed so the new quantity is picked up by sync. The
-  /// stock change and the log entry are stored as one unit.
-  /// Returns the stored medication. The caller is responsible for checking
-  /// that there is stock left.
-  Future<Medication> recordDose(
+  /// Decrements the stored stock by one, writes a dose log entry and marks
+  /// the medication as changed so the new quantity is picked up by sync. The
+  /// stock check, the stock change and the log entry are handled as one
+  /// unit, based on the quantity that is stored at that moment.
+  /// Returns the stored medication, or null when nothing was recorded
+  /// because the medication no longer exists or has no stock left.
+  Future<Medication?> recordDose(
     Medication medication, {
     DateTime? takenAt,
   }) async {
-    final timestamp = takenAt ?? DateTime.now();
-    final updated = medication
-        .copyWith(quantity: medication.quantity - 1)
-        .markedAsChanged(now: timestamp);
-    await _adapter.recordDose(
-      updated,
-      MedicationLog(medicationId: medication.id!, timestamp: timestamp),
-    );
-    return updated;
+    return await _adapter.recordDose(medication.id!, takenAt ?? DateTime.now());
   }
 
   /// Adds [amount] units to the stock of [medication] and marks it as

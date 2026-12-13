@@ -120,16 +120,15 @@ class MockDatabaseAdapter extends _i1.Mock implements _i4.DatabaseAdapter {
           as _i5.Future<int>);
 
   @override
-  _i5.Future<void> recordDose(
-    _i6.Medication? medication,
-    _i7.MedicationLog? log,
+  _i5.Future<_i6.Medication?> recordDose(
+    int? medicationId,
+    DateTime? takenAt,
   ) =>
       (super.noSuchMethod(
-            Invocation.method(#recordDose, [medication, log]),
-            returnValue: _i5.Future<void>.value(),
-            returnValueForMissingStub: _i5.Future<void>.value(),
+            Invocation.method(#recordDose, [medicationId, takenAt]),
+            returnValue: _i5.Future<_i6.Medication?>.value(),
           )
-          as _i5.Future<void>);
+          as _i5.Future<_i6.Medication?>);
 
   @override
   _i5.Future<List<_i7.MedicationLog>> getMedicationLogs(int? medicationId) =>

@@ -58,20 +58,32 @@ void main() {
 
   test('recordDose keeps the stock when the log cannot be stored', () async {
     final id = await adapter.insertMedication(buildMedication('Dose'));
-    final stored = (await adapter.getMedication(id))!;
     // Unreadable log storage makes writing the log entry fail.
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('medication_logs', 'not json');
 
     await expectLater(
-      adapter.recordDose(
-        stored.copyWith(quantity: 9),
-        MedicationLog(medicationId: id, timestamp: DateTime(2025, 3, 1)),
-      ),
+      adapter.recordDose(id, DateTime(2025, 3, 1)),
       throwsFormatException,
     );
 
     expect((await adapter.getMedication(id))!.quantity, 10);
+  });
+
+  test('recordDose counts simultaneous doses against the stock', () async {
+    final id = await adapter.insertMedication(
+      buildMedication('Last one').copyWith(quantity: 1),
+    );
+    final takenAt = DateTime(2025, 3, 1, 9);
+
+    final results = await Future.wait([
+      adapter.recordDose(id, takenAt),
+      adapter.recordDose(id, takenAt),
+    ]);
+
+    expect(results.where((m) => m != null), hasLength(1));
+    expect((await adapter.getMedication(id))!.quantity, 0);
+    expect(await adapter.getMedicationLogs(id), hasLength(1));
   });
 
   test('persists data across adapter instances', () async {

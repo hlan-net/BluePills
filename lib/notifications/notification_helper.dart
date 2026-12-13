@@ -223,6 +223,9 @@ class NotificationHelper {
     }
 
     final updatedMed = await db.recordDose(med);
+    if (updatedMed == null) {
+      return;
+    }
     await _scheduleNextOccurrenceIfNeeded(updatedMed);
     debugPrint('Logged dose for ${med.name} from notification action');
   }

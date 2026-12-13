@@ -22,6 +22,7 @@ import 'database_adapter.dart';
 /// still referenced by a medication or a dose log.
 class WebDatabaseAdapter extends DatabaseAdapter {
   late SharedPreferences _prefs;
+  Future<void> _lastDose = Future<void>.value();
 
   @override
   Future<void> init() async {
@@ -120,13 +121,30 @@ class WebDatabaseAdapter extends DatabaseAdapter {
   }
 
   @override
-  Future<void> recordDose(Medication medication, MedicationLog log) async {
+  Future<Medication?> recordDose(int medicationId, DateTime takenAt) {
+    // Doses are recorded one after another so that each one is counted
+    // against the stock left by the previous one.
+    final result = _lastDose.then((_) => _recordDose(medicationId, takenAt));
+    _lastDose = result.then<void>((_) {}, onError: (_) {});
+    return result;
+  }
+
+  Future<Medication?> _recordDose(int medicationId, DateTime takenAt) async {
+    final current = await getMedication(medicationId);
+    if (current == null || current.quantity <= 0) {
+      return null;
+    }
+    final updated = current
+        .copyWith(quantity: current.quantity - 1)
+        .markedAsChanged(now: takenAt);
     // Medications and logs live under separate keys, so put the previous
     // medications back if the log cannot be written.
     final previous = _prefs.getString('medications');
-    await updateMedication(medication);
+    await updateMedication(updated);
     try {
-      await insertMedicationLog(log);
+      await insertMedicationLog(
+        MedicationLog(medicationId: medicationId, timestamp: takenAt),
+      );
     } catch (_) {
       if (previous == null) {
         await _prefs.remove('medications');
@@ -135,6 +153,7 @@ class WebDatabaseAdapter extends DatabaseAdapter {
       }
       rethrow;
     }
+    return updated;
   }
 
   @override

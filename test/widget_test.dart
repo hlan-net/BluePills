@@ -442,6 +442,9 @@ void main() {
 
     when(mockDatabaseAdapter.getMedications()).thenAnswer((_) async => [med]);
     when(
+      mockDatabaseAdapter.recordDose(1, any),
+    ).thenAnswer((_) async => med.copyWith(quantity: 1));
+    when(
       mockDatabaseAdapter.getMedicationLogsForToday(),
     ).thenAnswer((_) async => []);
     await tester.pumpWidget(createTestWidget(const MedicationListScreen()));
@@ -464,10 +467,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final updatedMed =
-        verify(mockDatabaseAdapter.recordDose(captureAny, any)).captured.single
-            as Medication;
-    expect(updatedMed.quantity, 1);
+    verify(mockDatabaseAdapter.recordDose(1, any)).called(1);
     expect(find.text('Logged dose for Painkiller'), findsOneWidget);
   });
 

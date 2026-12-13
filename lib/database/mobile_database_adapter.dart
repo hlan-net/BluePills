@@ -207,16 +207,37 @@ class MobileDatabaseAdapter extends DatabaseAdapter {
   }
 
   @override
-  Future<void> recordDose(Medication medication, MedicationLog log) async {
+  Future<Medication?> recordDose(int medicationId, DateTime takenAt) async {
     final db = await database;
-    await db.transaction((txn) async {
+    return await db.transaction((txn) async {
+      // The stock is read inside the transaction so that every dose is
+      // counted against the quantity that is stored at that moment.
+      final rows = await txn.query(
+        'medications',
+        where: 'id = ?',
+        whereArgs: [medicationId],
+      );
+      if (rows.isEmpty) {
+        return null;
+      }
+      final current = Medication.fromMap(rows.first);
+      if (current.quantity <= 0) {
+        return null;
+      }
+      final updated = current
+          .copyWith(quantity: current.quantity - 1)
+          .markedAsChanged(now: takenAt);
       await txn.update(
         'medications',
-        medication.toMap(),
+        updated.toMap(),
         where: 'id = ?',
-        whereArgs: [medication.id],
+        whereArgs: [medicationId],
       );
-      await txn.insert('medication_logs', log.toMap());
+      await txn.insert(
+        'medication_logs',
+        MedicationLog(medicationId: medicationId, timestamp: takenAt).toMap(),
+      );
+      return updated;
     });
   }
 

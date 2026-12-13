@@ -51,9 +51,14 @@ abstract class DatabaseAdapter {
   /// Inserts a new medication log entry into the database.
   Future<int> insertMedicationLog(MedicationLog log);
 
-  /// Stores the updated [medication] together with the dose [log] as one
-  /// unit: either both are written or neither is.
-  Future<void> recordDose(Medication medication, MedicationLog log);
+  /// Records one dose of the medication with [medicationId] taken at
+  /// [takenAt].
+  ///
+  /// The stored stock is read, decremented by one and written together with
+  /// a dose log entry as one unit, and the medication is marked as changed.
+  /// Returns the stored medication, or null without writing anything when
+  /// the medication does not exist or has no stock left.
+  Future<Medication?> recordDose(int medicationId, DateTime takenAt);
 
   /// Retrieves all medication log entries for a given medication ID.
   Future<List<MedicationLog>> getMedicationLogs(int medicationId);

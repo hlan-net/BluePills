@@ -91,8 +91,15 @@ class _MedicationListScreenState extends State<MedicationListScreen>
   }
 
   Future<void> _takeMedication(Medication med) async {
-    if (med.quantity <= 0) {
+    // Nothing is recorded when the stored stock has run out in the meantime.
+    final recorded = med.quantity > 0
+        ? await DatabaseHelper().recordDose(med)
+        : null;
+    if (recorded == null) {
       if (!mounted) return;
+      if (med.quantity > 0) {
+        _refreshMedicationList();
+      }
       final localizations = AppLocalizations.of(context)!;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -102,8 +109,6 @@ class _MedicationListScreenState extends State<MedicationListScreen>
       );
       return;
     }
-
-    await DatabaseHelper().recordDose(med);
 
     if (!mounted) return;
 
@@ -189,8 +194,15 @@ class _MedicationListScreenState extends State<MedicationListScreen>
     final selectedMed = await _selectMedication();
     if (selectedMed == null || !mounted) return;
 
-    if (selectedMed.quantity <= 0) {
+    // Nothing is recorded when the stored stock has run out in the meantime.
+    final recorded = selectedMed.quantity > 0
+        ? await DatabaseHelper().recordDose(selectedMed)
+        : null;
+    if (recorded == null) {
       if (!mounted) return;
+      if (selectedMed.quantity > 0) {
+        _refreshMedicationList();
+      }
       final localizations = AppLocalizations.of(context)!;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -202,8 +214,6 @@ class _MedicationListScreenState extends State<MedicationListScreen>
       );
       return;
     }
-
-    await DatabaseHelper().recordDose(selectedMed);
 
     if (!mounted) return;
 

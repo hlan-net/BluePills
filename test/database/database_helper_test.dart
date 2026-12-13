@@ -39,7 +39,7 @@ void main() {
       final reloaded = (await helper.getMedication(stored.id!))!;
       final logs = await helper.getMedicationLogs(stored.id!);
 
-      expect(returned.quantity, 9);
+      expect(returned!.quantity, 9);
       expect(reloaded.quantity, 9);
       expect(reloaded.needsSync, isTrue);
       expect(reloaded.updatedAt, takenAt);
@@ -47,6 +47,14 @@ void main() {
       expect(logs.single.timestamp, takenAt);
     },
   );
+
+  test('recordDose uses the stored stock, not the given snapshot', () async {
+    await helper.updateMedication(stored.copyWith(quantity: 0));
+
+    expect(await helper.recordDose(stored), isNull);
+    expect((await helper.getMedication(stored.id!))!.quantity, 0);
+    expect(await helper.getMedicationLogs(stored.id!), isEmpty);
+  });
 
   test('addStock increases stock and marks for sync', () async {
     final returned = await helper.addStock(stored, 30);

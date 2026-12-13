@@ -139,40 +139,37 @@ void main() {
 
   test('recordDose stores the stock change and the log together', () async {
     final id = await adapter.insertMedication(buildMedication());
-    final stored = (await adapter.getMedication(id))!;
     final takenAt = DateTime(2025, 3, 1, 9);
 
-    await adapter.recordDose(
-      stored.copyWith(quantity: 19),
-      MedicationLog(medicationId: id, timestamp: takenAt),
-    );
+    final returned = await adapter.recordDose(id, takenAt);
 
-    expect((await adapter.getMedication(id))!.quantity, 19);
+    final reloaded = (await adapter.getMedication(id))!;
+    expect(returned!.quantity, 19);
+    expect(reloaded.quantity, 19);
+    expect(reloaded.needsSync, isTrue);
+    expect(reloaded.updatedAt, takenAt);
     expect((await adapter.getMedicationLogs(id)).single.timestamp, takenAt);
   });
 
-  test('recordDose keeps the stock when the log cannot be stored', () async {
+  test('recordDose counts simultaneous doses against the stock', () async {
     final id = await adapter.insertMedication(buildMedication());
     final stored = (await adapter.getMedication(id))!;
-    final logId = await adapter.insertMedicationLog(
-      MedicationLog(medicationId: id, timestamp: DateTime(2025, 1, 1)),
-    );
+    await adapter.updateMedication(stored.copyWith(quantity: 1));
+    final takenAt = DateTime(2025, 3, 1, 9);
 
-    await expectLater(
-      adapter.recordDose(
-        stored.copyWith(quantity: 19),
-        // Reusing an id that is already taken makes the log insert fail.
-        MedicationLog(
-          id: logId,
-          medicationId: id,
-          timestamp: DateTime(2025, 3, 1),
-        ),
-      ),
-      throwsA(anything),
-    );
+    final results = await Future.wait([
+      adapter.recordDose(id, takenAt),
+      adapter.recordDose(id, takenAt),
+    ]);
 
-    expect((await adapter.getMedication(id))!.quantity, 20);
+    expect(results.where((m) => m != null), hasLength(1));
+    expect((await adapter.getMedication(id))!.quantity, 0);
     expect(await adapter.getMedicationLogs(id), hasLength(1));
+  });
+
+  test('recordDose records nothing for an unknown medication', () async {
+    expect(await adapter.recordDose(404, DateTime(2025, 3, 1)), isNull);
+    expect(await adapter.getAllLogs(), isEmpty);
   });
 
   test('fromMap accepts integers that arrive as strings', () {
