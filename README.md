@@ -2,7 +2,7 @@
 
 [![CI/CD](https://github.com/hlan-net/BluePills/actions/workflows/ci.yml/badge.svg)](https://github.com/hlan-net/BluePills/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Flutter](https://img.shields.io/badge/Flutter-3.38+-blue.svg)](https://flutter.dev/)
+[![Flutter](https://img.shields.io/badge/Flutter-3.47+-blue.svg)](https://flutter.dev/)
 
 A **privacy-focused medication management app** that gives users complete control over their health data through optional BlueSky AT Protocol synchronization. Start local, sync when ready.
 
@@ -70,7 +70,7 @@ flutter run
 
 ### **Option 2: Manual Setup**
 ```bash
-# Prerequisites: Flutter 3.38+ (Dart 3.8+)
+# Prerequisites: Flutter 3.47+ (Dart 3.8+)
 git clone https://github.com/hlan-net/BluePills.git
 cd BluePills
 
