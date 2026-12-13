@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:bluepills/database/database_adapter.dart';
 import 'package:bluepills/database/database_helper.dart';
 import 'package:bluepills/models/app_config.dart';
+import 'package:bluepills/models/medication.dart';
 import 'package:bluepills/services/backup_service.dart';
 import 'package:bluepills/services/config_service.dart';
 import 'package:bluepills/services/google_drive_service.dart';
@@ -14,9 +15,19 @@ class _FakeAdapter extends Fake implements DatabaseAdapter {
 
   final String path;
   final List<String> events;
+  bool failOpen = false;
 
   @override
-  Future<void> init() async => events.add('init');
+  Future<void> init() async {
+    events.add('init');
+    // Like SQLite, refuse to open a file that is not a database.
+    if (failOpen && File(path).readAsStringSync() == 'restored') {
+      throw const FormatException('file is not a database');
+    }
+  }
+
+  @override
+  Future<List<Medication>> getMedications() async => [];
 
   @override
   Future<void> close() async => events.add('close');
@@ -74,6 +85,7 @@ void main() {
   late List<String> events;
   late _FakeDriveService driveService;
   late _FakeConfigService configService;
+  late _FakeAdapter adapter;
 
   // BackupService captures its collaborators when the singleton is first
   // created, so they are installed once and reconfigured per test.
@@ -88,13 +100,13 @@ void main() {
     configService = _FakeConfigService();
     GoogleDriveService.instance = driveService;
     ConfigService.instance = configService;
-    DatabaseHelper.instance = DatabaseHelper.withAdapter(
-      _FakeAdapter(dbPath, events),
-    );
+    adapter = _FakeAdapter(dbPath, events);
+    DatabaseHelper.instance = DatabaseHelper.withAdapter(adapter);
   });
 
   setUp(() {
     events.clear();
+    adapter.failOpen = false;
     driveService
       ..failDownload = false
       ..writeNothing = false
@@ -153,6 +165,21 @@ void main() {
       'medications.db-journal',
     });
     expect(events, ['download', 'close', 'init']);
+  });
+
+  test('a backup that cannot be opened keeps the existing database', () async {
+    journalFile.writeAsStringSync('journal');
+    adapter.failOpen = true;
+
+    await expectLater(BackupService().restore(), throwsFormatException);
+
+    expect(dbFile.readAsStringSync(), 'original');
+    expect(journalFile.readAsStringSync(), 'journal');
+    expect(tempDir.listSync().map((f) => f.uri.pathSegments.last).toSet(), {
+      'medications.db',
+      'medications.db-journal',
+    });
+    expect(events, ['download', 'close', 'init', 'close', 'init']);
   });
 
   test('restore returns false when no backup exists', () async {

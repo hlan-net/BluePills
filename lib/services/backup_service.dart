@@ -76,7 +76,8 @@ class BackupService {
   ///
   /// The backup is downloaded to a temporary file and only swapped in once
   /// the download has completed; the database is closed for the swap and
-  /// reopened afterwards.
+  /// reopened afterwards. The previous database is kept until the restored
+  /// one has been opened and read, and is put back if that fails.
   ///
   /// Throws an [Exception] if:
   /// - Restore is not supported on the current platform
@@ -101,33 +102,49 @@ class BackupService {
       // The database must not be open while its file is swapped, otherwise
       // the open connection keeps reading and writing the replaced file.
       await _dbHelper.close();
+      // Journals belong to the old database and must not be replayed
+      // against the restored one, so they are set aside together with it.
+      // The old files are only removed once the restored database has been
+      // opened and read; until then any failure moves them back.
+      const asideSuffix = '.pre-restore';
+      const suffixes = ['', '-journal', '-wal', '-shm'];
+      final setAside = <String>[];
+      var swapped = false;
       try {
-        // Journals belong to the old database and must not be replayed
-        // against the restored one, so they are set aside together with it.
-        // The old files are only removed once the restored database is in
-        // place; if the swap fails they are moved back.
-        const asideSuffix = '.pre-restore';
-        final setAside = <String>[];
+        for (final suffix in suffixes) {
+          final file = File('$dbPath$suffix');
+          if (await file.exists()) {
+            await file.rename('$dbPath$suffix$asideSuffix');
+            setAside.add('$dbPath$suffix');
+          }
+        }
+        await tempFile.rename(dbPath);
+        swapped = true;
+        await _dbHelper.init();
+        await _dbHelper.getMedications();
+      } catch (_) {
         try {
-          for (final suffix in const ['', '-journal', '-wal', '-shm']) {
-            final file = File('$dbPath$suffix');
-            if (await file.exists()) {
-              await file.rename('$dbPath$suffix$asideSuffix');
-              setAside.add('$dbPath$suffix');
+          if (swapped) {
+            // Remove whatever the restored database left behind before the
+            // previous files return to their place.
+            await _dbHelper.close();
+            for (final suffix in suffixes) {
+              final file = File('$dbPath$suffix');
+              if (await file.exists()) {
+                await file.delete();
+              }
             }
           }
-          await tempFile.rename(dbPath);
-        } catch (_) {
           for (final path in setAside) {
             await File('$path$asideSuffix').rename(path);
           }
-          rethrow;
+        } finally {
+          await _dbHelper.init();
         }
-        for (final path in setAside) {
-          await File('$path$asideSuffix').delete();
-        }
-      } finally {
-        await _dbHelper.init();
+        rethrow;
+      }
+      for (final path in setAside) {
+        await File('$path$asideSuffix').delete();
       }
     } catch (e) {
       if (await tempFile.exists()) {
