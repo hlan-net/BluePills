@@ -1,5 +1,6 @@
 import 'package:bluepills/models/frequency.dart';
 import 'package:bluepills/models/medication_log.dart';
+import 'package:bluepills/utils/calendar_days.dart';
 import 'frequency_pattern.dart';
 
 /// Represents a medication entry in the BluePills application.
@@ -115,10 +116,18 @@ class Medication {
       return defaultValue;
     }
 
+    // Helper to read an enum by stored index. Data can come from imported
+    // files, so an out-of-range index falls back to the first value instead
+    // of throwing a RangeError.
+    T enumAt<T>(List<T> values, dynamic value) {
+      final index = parseInt(value);
+      return index >= 0 && index < values.length ? values[index] : values[0];
+    }
+
     FrequencyPattern? pattern;
     if (map['frequencyPatternType'] != null) {
       pattern = FrequencyPattern(
-        type: FrequencyType.values[parseInt(map['frequencyPatternType'])],
+        type: enumAt(FrequencyType.values, map['frequencyPatternType']),
         daysOfWeek:
             map['frequencyPatternDaysOfWeek'] != null &&
                 map['frequencyPatternDaysOfWeek'].toString().isNotEmpty
@@ -149,7 +158,7 @@ class Medication {
       name: map['name'],
       dosage: map['dosage'],
       quantity: parseInt(map['quantity']),
-      frequency: Frequency.values[parseInt(map['frequency'])],
+      frequency: enumAt(Frequency.values, map['frequency']),
       frequencyPattern: pattern,
       reminderTime: map['reminderTime'] != null
           ? DateTime.parse(map['reminderTime'])
@@ -217,6 +226,15 @@ class Medication {
           : storageLocation as String?,
       isAsNeeded: isAsNeeded ?? this.isAsNeeded,
     );
+  }
+
+  /// Returns a copy that records a local edit: [updatedAt] becomes [now]
+  /// and the medication is flagged for the next sync.
+  ///
+  /// Sync resolves conflicts by [updatedAt], so every user-made change has
+  /// to go through this or a newer remote record would silently win.
+  Medication markedAsChanged({DateTime? now}) {
+    return copyWith(updatedAt: now ?? DateTime.now(), needsSync: true);
   }
 
   static const Object _sentinel = Object();
@@ -361,13 +379,6 @@ class Medication {
   /// Returns 0 or negative if already expired.
   int? getDaysUntilExpiration() {
     if (expirationDate == null) return null;
-    final today = DateTime.now();
-    final startOfToday = DateTime(today.year, today.month, today.day);
-    final startOfExpiration = DateTime(
-      expirationDate!.year,
-      expirationDate!.month,
-      expirationDate!.day,
-    );
-    return startOfExpiration.difference(startOfToday).inDays;
+    return calendarDaysBetween(DateTime.now(), expirationDate!);
   }
 }

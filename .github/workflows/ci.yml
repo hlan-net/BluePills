@@ -130,6 +130,12 @@ jobs:
     - name: Checkout code
       uses: actions/checkout@v7
 
+    - name: Provide unzip for the Flutter setup (Windows)
+      if: runner.os == 'Windows'
+      shell: bash
+      # The Flutter setup script unpacks the SDK with unzip.
+      run: command -v unzip || choco install unzip -y --no-progress
+
     - name: Setup Flutter
       uses: subosito/flutter-action@v2
       with:

@@ -1,3 +1,6 @@
+import 'package:bluepills/l10n/fi/app_localizations_fi.dart';
+import 'package:bluepills/l10n/en/app_localizations_en.dart';
+import 'package:bluepills/l10n/de/app_localizations_de.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bluepills/models/medication.dart';
 import 'package:bluepills/models/medication_log.dart';
@@ -449,5 +452,16 @@ void main() {
       expect(med.frequencyPattern, isNull);
       expect(med.expirationDate, isNull);
     });
+  });
+
+  test('pattern description uses localized weekday names', () {
+    final pattern = FrequencyPattern.specificDays(daysOfWeek: [1, 3, 7]);
+
+    final en = AppLocalizationsEn();
+    final fi = AppLocalizationsFi();
+    final de = AppLocalizationsDe();
+    expect(pattern.toReadableString(en), en.timesOnDays(1, 'Mon, Wed, Sun'));
+    expect(pattern.toReadableString(fi), fi.timesOnDays(1, 'Ma, Ke, Su'));
+    expect(pattern.toReadableString(de), de.timesOnDays(1, 'Mo, Mi, So'));
   });
 }

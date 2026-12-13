@@ -1,4 +1,5 @@
 import 'package:bluepills/l10n/app_localizations.dart';
+import 'package:bluepills/utils/calendar_days.dart';
 
 /// Represents a frequency pattern for medication scheduling.
 ///
@@ -115,22 +116,35 @@ class FrequencyPattern {
       case FrequencyType.daily:
         return localizations.timesDaily(timesPerDay);
       case FrequencyType.specificDays:
-        final dayNames = daysOfWeek.map((d) => _getDayName(d)).join(', ');
+        final dayNames = daysOfWeek
+            .map((d) => shortDayName(localizations, d))
+            .join(', ');
         return localizations.timesOnDays(timesPerDay, dayNames);
       case FrequencyType.everyNDays:
-        if (intervalDays == 1) {
+        final interval = intervalDays;
+        if (interval == null || interval == 1) {
           return localizations.everyDay;
         } else {
-          return localizations.everyIntervalDays(intervalDays!);
+          return localizations.everyIntervalDays(interval);
         }
       case FrequencyType.asNeeded:
         return localizations.asNeeded;
     }
   }
 
-  String _getDayName(int day) {
-    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    return days[day - 1];
+  /// Returns the localized short name of a weekday (1=Monday, 7=Sunday),
+  /// or `?` for a value outside that range.
+  static String shortDayName(AppLocalizations localizations, int day) {
+    final days = [
+      localizations.mon,
+      localizations.tue,
+      localizations.wed,
+      localizations.thu,
+      localizations.fri,
+      localizations.sat,
+      localizations.sun,
+    ];
+    return day >= 1 && day <= days.length ? days[day - 1] : '?';
   }
 
   /// Checks if medication should be taken on a given date
@@ -144,16 +158,7 @@ class FrequencyPattern {
         if (intervalDays == null || intervalDays! <= 0) {
           return false; // Or handle as an error
         }
-        final startOfCreateDate = DateTime(
-          createdAt.year,
-          createdAt.month,
-          createdAt.day,
-        );
-        final startOfCheckDate = DateTime(date.year, date.month, date.day);
-        final difference = startOfCheckDate
-            .difference(startOfCreateDate)
-            .inDays;
-        return difference % intervalDays! == 0;
+        return calendarDaysBetween(createdAt, date) % intervalDays! == 0;
       case FrequencyType.asNeeded:
         return false;
     }

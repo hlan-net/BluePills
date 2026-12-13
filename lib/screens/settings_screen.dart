@@ -197,11 +197,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Future<void> _syncNow() async {
+    final localizations = AppLocalizations.of(context)!;
+    final success = await _syncService.performFullSync();
+    if (!mounted) return;
+    // Rebuild to show the new last-synced time.
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          success
+              ? localizations.syncCompletedSuccessfully
+              : localizations.syncFailed(
+                  _syncService.lastError ?? localizations.unknownError,
+                ),
+        ),
+        backgroundColor: success ? Colors.green : Colors.red,
+      ),
+    );
+  }
+
   Future<void> _backupNow() async {
     final localizations = AppLocalizations.of(context)!;
     try {
       await _backupService.backup();
       if (mounted) {
+        setState(() {});
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(localizations.backupSuccessful),
@@ -281,8 +302,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _importData() async {
     final localizations = AppLocalizations.of(context)!;
     try {
-      await _importService.importMedications();
-      if (mounted) {
+      final imported = await _importService.importMedications();
+      // Nothing to report when the user cancelled the file picker.
+      if (imported && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(localizations.dataImportedSuccessfully),
@@ -356,7 +378,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           obscureText: true,
                           validator: (value) {
                             if (value == null || value.isEmpty) {
-                              return 'Please enter your app password';
+                              return localizations.pleaseEnterYourAppPassword;
                             }
                             return null;
                           },
@@ -391,14 +413,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
               title: Text(localizations.lastSyncedAt),
               subtitle: Text(
                 config.lastSyncTime != null
-                    ? config.lastSyncTime.toString()
-                    : 'Never',
+                    ? _formatDateTime(config.lastSyncTime!)
+                    : localizations.never,
               ),
               trailing: IconButton(
                 icon: const Icon(Icons.refresh),
-                onPressed: () {
-                  _syncService.performFullSync();
-                },
+                tooltip: localizations.syncNow,
+                onPressed: _syncNow,
               ),
             ),
 
@@ -450,7 +471,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   subtitle: Text(
                     config.lastBackupTime != null
                         ? _formatDateTime(config.lastBackupTime!)
-                        : 'Never',
+                        : localizations.never,
                   ),
                   trailing: ElevatedButton(
                     onPressed: _backupNow,
@@ -548,7 +569,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onTap: () async {
               final messenger = ScaffoldMessenger.of(context);
               await NotificationHelper().scheduleNotification(
-                id: 999,
+                // Medication ids start at 1, so 0 can never collide with a
+                // real reminder or make the "Take" action log a dose.
+                id: 0,
                 title: 'Test Notification',
                 body: 'This is a test notification from BluePills',
                 scheduledTime: DateTime.now().add(const Duration(seconds: 5)),

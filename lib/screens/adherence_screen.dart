@@ -4,12 +4,82 @@
 /// with calendar visualization and percentage calculations for different time periods.
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:table_calendar/table_calendar.dart';
 import 'package:bluepills/database/database_helper.dart';
 import 'package:bluepills/models/medication_log.dart';
 import 'package:bluepills/models/medication.dart';
 import 'package:bluepills/l10n/app_localizations.dart';
+import 'package:bluepills/utils/calendar_days.dart';
+
+/// Calculates the adherence percentage (0 to 100) over [duration] up to [now].
+///
+/// Expected doses come from every scheduled medication, whether it uses a
+/// structured frequency pattern or the simple frequency setting. Days before
+/// a medication was created are not counted, and as-needed medications are
+/// ignored for both expected and taken doses. A logged dose counts as taken
+/// only when its medication was scheduled on the day of the log, and each day
+/// counts at most the doses scheduled for it.
+@visibleForTesting
+double calculateAdherence({
+  required List<Medication> medications,
+  required List<MedicationLog> logs,
+  required Duration duration,
+  required DateTime now,
+}) {
+  final startDate = now.subtract(duration);
+  final scheduled = <int?, Medication>{};
+  var expectedDoses = 0;
+
+  bool isScheduledOn(Medication medication, DateTime day) {
+    if (calendarDaysBetween(medication.createdAt, day) < 0) return false;
+    final pattern = medication.frequencyPattern;
+    return pattern == null ||
+        pattern.shouldTakeOnDate(day, medication.createdAt);
+  }
+
+  for (final medication in medications) {
+    final dosesPerDay = medication.requiredDosesPerDay;
+    if (dosesPerDay <= 0) continue;
+    scheduled[medication.id] = medication;
+
+    for (var i = 0; i < duration.inDays; i++) {
+      final day = startDate.add(Duration(days: i));
+      if (isScheduledOn(medication, day)) {
+        expectedDoses += dosesPerDay;
+      }
+    }
+  }
+
+  if (expectedDoses == 0) {
+    return 100.0;
+  }
+
+  // Logged doses per medication and calendar day.
+  final loggedPerDay = <(int?, int, int, int), int>{};
+  for (final log in logs) {
+    final medication = scheduled[log.medicationId];
+    if (medication == null ||
+        !log.timestamp.isAfter(startDate) ||
+        !log.timestamp.isBefore(now) ||
+        !isScheduledOn(medication, log.timestamp)) {
+      continue;
+    }
+    final day = log.timestamp;
+    final key = (log.medicationId, day.year, day.month, day.day);
+    loggedPerDay[key] = (loggedPerDay[key] ?? 0) + 1;
+  }
+
+  // A day contributes at most the doses scheduled for it.
+  var takenDoses = 0;
+  loggedPerDay.forEach((key, count) {
+    takenDoses += math.min(count, scheduled[key.$1]!.requiredDosesPerDay);
+  });
+
+  return math.min(takenDoses / expectedDoses * 100, 100.0);
+}
 
 /// A stateful widget that displays the medication adherence tracking screen.
 ///
@@ -46,10 +116,12 @@ class _AdherenceScreenState extends State<AdherenceScreen> {
   Future<List<dynamic>> _fetchAllData() async {
     final medications = await DatabaseHelper().getMedications();
     final logs = await DatabaseHelper().getAllLogs();
-    setState(() {
-      _allMedications = medications;
-      _allLogs = logs;
-    });
+    if (mounted) {
+      setState(() {
+        _allMedications = medications;
+        _allLogs = logs;
+      });
+    }
     return [medications, logs];
   }
 
@@ -61,37 +133,12 @@ class _AdherenceScreenState extends State<AdherenceScreen> {
   /// [duration] The time period to calculate adherence for.
   /// Returns a percentage from 0 to 100.
   double _calculateAdherence(Duration duration) {
-    final now = DateTime.now();
-    final startDate = now.subtract(duration);
-    int expectedDoses = 0;
-    int takenDoses = 0;
-
-    for (final medication in _allMedications) {
-      if (medication.frequencyPattern != null) {
-        for (int i = 0; i < duration.inDays; i++) {
-          final day = startDate.add(Duration(days: i));
-          if (medication.frequencyPattern!.shouldTakeOnDate(
-            day,
-            medication.createdAt,
-          )) {
-            expectedDoses += medication.frequencyPattern!.timesPerDay;
-          }
-        }
-      }
-    }
-
-    takenDoses = _allLogs
-        .where(
-          (log) =>
-              log.timestamp.isAfter(startDate) && log.timestamp.isBefore(now),
-        )
-        .length;
-
-    if (expectedDoses == 0) {
-      return 100.0;
-    }
-
-    return (takenDoses / expectedDoses) * 100;
+    return calculateAdherence(
+      medications: _allMedications,
+      logs: _allLogs,
+      duration: duration,
+      now: DateTime.now(),
+    );
   }
 
   @override
@@ -113,7 +160,9 @@ class _AdherenceScreenState extends State<AdherenceScreen> {
             children: [
               TableCalendar(
                 firstDay: DateTime.utc(2010, 10, 16),
-                lastDay: DateTime.utc(2030, 3, 14),
+                // Must never be earlier than the focused day, so it is
+                // derived from today instead of being a fixed date.
+                lastDay: DateTime.utc(DateTime.now().year + 10, 12, 31),
                 focusedDay: _focusedDay,
                 calendarFormat: _calendarFormat,
                 selectedDayPredicate: (day) => isSameDay(_selectedDay, day),

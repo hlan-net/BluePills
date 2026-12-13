@@ -41,10 +41,7 @@ class _AddStockScreenState extends State<AddStockScreen> {
   void _saveStock() async {
     if (_formKey.currentState!.validate()) {
       final quantity = int.tryParse(_quantityController.text) ?? 0;
-      final updatedMedication = widget.medication.copyWith(
-        quantity: widget.medication.quantity + quantity,
-      );
-      await DatabaseHelper().updateMedication(updatedMedication);
+      await DatabaseHelper().addStock(widget.medication, quantity);
       if (!mounted) return;
       Navigator.pop(context, true);
     }
@@ -72,7 +69,10 @@ class _AddStockScreenState extends State<AddStockScreen> {
                   if (value == null || value.isEmpty) {
                     return localizations.pleaseEnterTheQuantity;
                   }
-                  if (int.tryParse(value) == null) {
+                  // Stock can only be added here; a negative amount would
+                  // push the quantity below zero.
+                  final amount = int.tryParse(value);
+                  if (amount == null || amount <= 0) {
                     return localizations.pleaseEnterAValidNumber;
                   }
                   return null;

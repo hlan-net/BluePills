@@ -4,6 +4,7 @@ import 'package:bluepills/models/app_config.dart';
 import 'package:bluepills/notifications/notification_helper.dart';
 import 'package:bluepills/services/config_service.dart';
 import 'package:bluepills/services/sync_service.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
 
@@ -35,14 +36,11 @@ void main() {
       mockDatabaseAdapter.getMedicationLogs(any),
     ).thenAnswer((_) async => []);
     when(mockConfigService.config).thenReturn(const AppConfig());
+    when(
+      mockConfigService.configListenable,
+    ).thenReturn(ValueNotifier<AppConfig>(const AppConfig()));
     when(mockConfigService.isSyncEnabled).thenReturn(false);
     when(mockNotificationHelper.init()).thenAnswer((_) async {});
-  });
-
-  tearDown(() async {
-    // Flush the periodic locale-refresh timer created by MyApp so it
-    // doesn't leak into the next test.
-    await Future<void>.delayed(Duration.zero);
   });
 
   testWidgets(

@@ -55,17 +55,17 @@ class SyncService {
       for (final medication in localMedicationsNeedingSync) {
         final success = await _atProtocolService.syncMedication(medication);
         if (success) {
-          // Mark as synced locally
-          final updatedMedication = medication.copyWith(
-            needsSync: false,
-            lastSynced: DateTime.now(),
-          );
-          await _databaseHelper.updateMedication(updatedMedication);
+          // Mark as synced locally, unless it was changed during the upload
+          await _databaseHelper.markMedicationSynced(medication);
         }
       }
 
-      // Step 5: Download and merge remote changes
-      await _mergeRemoteMedications(remoteMedications, localMedications);
+      // Step 5: Download and merge remote changes. The local records are
+      // read again so the merge sees the sync state stored by the uploads.
+      await mergeRemoteMedications(
+        remoteMedications,
+        await _databaseHelper.getMedications(),
+      );
 
       // Step 6: Update last sync time
       await _configService.updateLastSyncTime();
@@ -80,7 +80,11 @@ class SyncService {
     }
   }
 
-  Future<void> _mergeRemoteMedications(
+  /// Applies [remoteMedications] to local storage: unknown records are
+  /// added and records newer than their local copy replace its synced
+  /// fields, including the stock quantity.
+  @visibleForTesting
+  Future<void> mergeRemoteMedications(
     List<Medication> remoteMedications,
     List<Medication> localMedications,
   ) async {
@@ -105,8 +109,13 @@ class SyncService {
           final mergedMedication = localMedication.copyWith(
             name: remoteMedication.name,
             dosage: remoteMedication.dosage,
+            quantity: remoteMedication.quantity,
             frequency: remoteMedication.frequency,
+            frequencyPattern: remoteMedication.frequencyPattern,
             reminderTime: remoteMedication.reminderTime,
+            expirationDate: remoteMedication.expirationDate,
+            storageLocation: remoteMedication.storageLocation,
+            isAsNeeded: remoteMedication.isAsNeeded,
             updatedAt: remoteMedication.updatedAt,
             lastSynced: DateTime.now(),
             needsSync: false,
@@ -128,6 +137,11 @@ class SyncService {
     // 2. Use a more complex merge strategy
     // 3. Keep both versions and let the user decide
 
+    if (local.needsSync && !remote.updatedAt.isAfter(local.updatedAt)) {
+      // Local has a pending change at least as recent as the remote record
+      return false;
+    }
+
     if (local.lastSynced == null) {
       // Local was never synced, prioritize remote
       return true;
@@ -144,12 +158,8 @@ class SyncService {
     try {
       final success = await _atProtocolService.syncMedication(medication);
       if (success) {
-        // Update local medication to mark as synced
-        final updatedMedication = medication.copyWith(
-          needsSync: false,
-          lastSynced: DateTime.now(),
-        );
-        await _databaseHelper.updateMedication(updatedMedication);
+        // Mark as synced locally, unless it was changed during the upload
+        await _databaseHelper.markMedicationSynced(medication);
       }
       return success;
     } catch (e) {
@@ -172,15 +182,10 @@ class SyncService {
   }
 
   Future<void> markMedicationForSync(int medicationId) async {
-    final medications = await _databaseHelper.getMedications();
-    final medication = medications
-        .where((m) => m.id == medicationId)
-        .firstOrNull;
-
-    if (medication != null) {
-      final updatedMedication = medication.copyWith(needsSync: true);
-      await _databaseHelper.updateMedication(updatedMedication);
-    }
+    await _databaseHelper.changeMedication(
+      medicationId,
+      (stored) => stored.copyWith(needsSync: true),
+    );
   }
 
   /// Perform a background sync if conditions are met
@@ -203,15 +208,5 @@ class SyncService {
     }
 
     await performFullSync();
-  }
-}
-
-extension _FirstOrNullExtension<T> on Iterable<T> {
-  T? get firstOrNull {
-    final iterator = this.iterator;
-    if (iterator.moveNext()) {
-      return iterator.current;
-    }
-    return null;
   }
 }

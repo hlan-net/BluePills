@@ -69,6 +69,7 @@ dev_dependencies:
   json_serializable: ^6.15.2
   build_runner: ^2.16.2
   mockito: ^5.6.3
+  shared_preferences_platform_interface: ^2.4.2
   # App icon and splash screen generation
   flutter_launcher_icons: ^0.14.4
   flutter_native_splash: ^2.4.8

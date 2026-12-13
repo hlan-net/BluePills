@@ -76,6 +76,10 @@ class AppLocalizationsSv extends AppLocalizations {
       'Det gick inte att spara medicinen: $error';
 
   @override
+  String get medicationNoLongerExists =>
+      'Den här medicinen finns inte längre. Ändringarna sparades inte.';
+
+  @override
   String get myMedications => 'Mina mediciner';
 
   @override
@@ -291,6 +295,15 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get pleaseEnterYourPDSURL => 'Vänligen fyll i PDS-URL';
+
+  @override
+  String get pleaseEnterYourAppPassword => 'Vänligen fyll i ditt applösenord';
+
+  @override
+  String get never => 'Aldrig';
+
+  @override
+  String get sortByExpiration => 'Sortera efter utgångsdatum';
 
   @override
   String get pleaseEnterAValidURL => 'Vänligen fyll i en giltig URL';
@@ -575,6 +588,9 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String syncFailed(String error) => 'Synkroniseringen misslyckades: $error';
+
+  @override
+  String get unknownError => 'Okänt fel';
 
   @override
   String get blueskySyncEnabledSuccessfully =>

@@ -65,6 +65,7 @@ class BackupService {
     }
 
     await _driveService.uploadBackup(file);
+    await _configService.updateLastBackupTime();
   }
 
   /// Restores the database from a Google Drive backup.
@@ -72,6 +73,11 @@ class BackupService {
   /// Downloads the backup file from Google Drive and replaces the local
   /// database with the backup contents. Returns true if a backup was found
   /// and restored successfully, false if no backup exists.
+  ///
+  /// The backup is downloaded to a temporary file and only swapped in once
+  /// the download has completed; the database is closed for the swap and
+  /// reopened afterwards. The previous database is kept until the restored
+  /// one has been opened and read, and is put back if that fails.
   ///
   /// Throws an [Exception] if:
   /// - Restore is not supported on the current platform
@@ -87,11 +93,78 @@ class BackupService {
       return false; // No backup found
     }
 
-    final file = File(dbPath);
+    // Download next to the live database first so that a failed or partial
+    // download can never leave the user with a truncated database.
+    final tempFile = File('$dbPath.restore');
+    try {
+      await _driveService.downloadBackup(metadata.id!, tempFile);
 
-    await _driveService.downloadBackup(metadata.id!, file);
+      // The database must not be open while its file is swapped, otherwise
+      // the open connection keeps reading and writing the replaced file.
+      await _dbHelper.close();
+      // Journals belong to the old database and must not be replayed
+      // against the restored one, so they are set aside together with it.
+      // The old files are only removed once the restored database has been
+      // opened and read; until then any failure moves them back.
+      const asideSuffix = '.pre-restore';
+      const suffixes = ['', '-journal', '-wal', '-shm'];
+      final setAside = <String>[];
+      var swapped = false;
+      try {
+        for (final suffix in suffixes) {
+          final file = File('$dbPath$suffix');
+          if (await file.exists()) {
+            await file.rename('$dbPath$suffix$asideSuffix');
+            setAside.add('$dbPath$suffix');
+          }
+        }
+        await tempFile.rename(dbPath);
+        swapped = true;
+        await _dbHelper.init();
+        await _dbHelper.getMedications();
+      } catch (_) {
+        // Every step below runs even if an earlier one fails, so the
+        // previous files always return to their place and the error that
+        // interrupted the restore is the one reported.
+        if (swapped) {
+          // Remove whatever the restored database left behind before the
+          // previous files return to their place.
+          await _attempt(_dbHelper.close);
+          for (final suffix in suffixes) {
+            await _attempt(() async {
+              final file = File('$dbPath$suffix');
+              if (await file.exists()) {
+                await file.delete();
+              }
+            });
+          }
+        }
+        for (final path in setAside) {
+          await _attempt(() => File('$path$asideSuffix').rename(path));
+        }
+        await _attempt(_dbHelper.init);
+        rethrow;
+      }
+      for (final path in setAside) {
+        await File('$path$asideSuffix').delete();
+      }
+    } catch (e) {
+      if (await tempFile.exists()) {
+        await tempFile.delete();
+      }
+      rethrow;
+    }
 
     return true;
+  }
+
+  /// Runs [step] and logs a failure instead of propagating it.
+  Future<void> _attempt(Future<void> Function() step) async {
+    try {
+      await step();
+    } catch (e) {
+      debugPrint('Restore rollback step failed: $e');
+    }
   }
 
   /// Checks for a newer backup on Google Drive and restores it if available.

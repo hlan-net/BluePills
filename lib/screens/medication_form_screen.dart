@@ -149,16 +149,29 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
       }
 
       try {
-        final newMedication = Medication(
-          id: widget.medication?.id,
+        final original = widget.medication;
+        final quantity = int.tryParse(_quantityController.text) ?? 0;
+
+        // Builds the medication from the form. When editing, [stored] is
+        // the record as it is stored at save time: identity and sync
+        // metadata come from it (createdAt anchors every-N-days schedules,
+        // remoteId links the remote record), and so does the quantity
+        // unless it was changed in the form.
+        Medication fromForm(Medication? stored) => Medication(
+          id: stored?.id,
           name: _nameController.text,
           dosage: _dosageController.text,
-          quantity: int.tryParse(_quantityController.text) ?? 0,
+          quantity: stored != null && quantity == original?.quantity
+              ? stored.quantity
+              : quantity,
           frequency: _selectedFrequency,
           frequencyPattern: (_useAdvancedFrequency && !_isAsNeeded)
               ? _selectedFrequencyPattern
               : null,
           reminderTime: _selectedReminderTime,
+          remoteId: stored?.remoteId,
+          lastSynced: stored?.lastSynced,
+          createdAt: stored?.createdAt,
           expirationDate: _selectedExpirationDate,
           storageLocation: _storageLocationController.text.isNotEmpty
               ? _storageLocationController.text
@@ -166,11 +179,29 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
           isAsNeeded: _isAsNeeded,
         );
 
-        if (widget.medication == null) {
-          final newId = await DatabaseHelper().insertMedication(newMedication);
-          newMedication.id = newId;
+        final Medication newMedication;
+        if (original == null) {
+          newMedication = fromForm(null);
+          newMedication.id = await DatabaseHelper().insertMedication(
+            newMedication,
+          );
         } else {
-          await DatabaseHelper().updateMedication(newMedication);
+          final saved = await DatabaseHelper().changeMedication(
+            original.id!,
+            (stored) => fromForm(stored).markedAsChanged(),
+          );
+          if (saved == null) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(localizations.medicationNoLongerExists),
+                  backgroundColor: Colors.orange,
+                ),
+              );
+            }
+            return;
+          }
+          newMedication = saved;
         }
 
         // --- Notification Management ---
@@ -325,7 +356,8 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
             if (value == null || value.isEmpty) {
               return localizations.pleaseEnterTheQuantity;
             }
-            if (int.tryParse(value) == null) {
+            final quantity = int.tryParse(value);
+            if (quantity == null || quantity < 0) {
               return localizations.pleaseEnterAValidNumber;
             }
             return null;
@@ -412,6 +444,12 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
           onChanged: (value) {
             setState(() {
               _useAdvancedFrequency = value;
+              if (value) {
+                // The selector opens on "daily, once a day". Use that as
+                // the pattern unless the user picks something else, so
+                // saving without touching the selector is not rejected.
+                _selectedFrequencyPattern ??= FrequencyPattern.daily();
+              }
             });
           },
         ),
@@ -428,24 +466,9 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
     return DropdownButtonFormField<Frequency>(
       initialValue: _selectedFrequency,
       items: Frequency.values.map((Frequency frequency) {
-        String frequencyText;
-        switch (frequency) {
-          case Frequency.onceDaily:
-            frequencyText = localizations.onceDaily;
-            break;
-          case Frequency.twiceDaily:
-            frequencyText = localizations.twiceDaily;
-            break;
-          case Frequency.threeTimesDaily:
-            frequencyText = localizations.threeTimesDaily;
-            break;
-          case Frequency.asNeeded:
-            frequencyText = localizations.asNeeded;
-            break;
-        }
         return DropdownMenuItem<Frequency>(
           value: frequency,
-          child: Text(frequencyText),
+          child: Text(frequency.localizedName(localizations)),
         );
       }).toList(),
       onChanged: (Frequency? newValue) {

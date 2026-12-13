@@ -169,6 +169,87 @@ void main() {
     verify(mockImportService.importMedications()).called(1);
   });
 
+  testWidgets('Import reports success only when a file was imported', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(createSettingsScreen());
+    await tester.pump();
+    final importButton = find.text('Import Data');
+    await tester.ensureVisible(importButton);
+
+    when(mockImportService.importMedications()).thenAnswer((_) async => false);
+    await tester.tap(importButton);
+    await tester.pump();
+    expect(find.byType(SnackBar), findsNothing);
+
+    when(mockImportService.importMedications()).thenAnswer((_) async => true);
+    await tester.tap(importButton);
+    await tester.pump();
+    expect(find.byType(SnackBar), findsOneWidget);
+  });
+
+  testWidgets('Manual sync reports the result and formats the last sync', (
+    WidgetTester tester,
+  ) async {
+    when(mockConfigService.config).thenReturn(
+      AppConfig(
+        syncEnabled: true,
+        blueskyHandle: 'user.bsky.social',
+        lastSyncTime: DateTime(2025, 3, 9, 7, 5),
+      ),
+    );
+    when(mockSyncService.performFullSync()).thenAnswer((_) async => false);
+    when(mockSyncService.lastError).thenReturn('offline');
+
+    await tester.pumpWidget(createSettingsScreen());
+    await tester.pump();
+
+    expect(find.text('9/3/2025 07:05'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.pump();
+
+    verify(mockSyncService.performFullSync()).called(1);
+    expect(find.textContaining('offline'), findsOneWidget);
+  });
+
+  testWidgets('Manual sync failure without a reason is localized', (
+    WidgetTester tester,
+  ) async {
+    when(mockConfigService.config).thenReturn(
+      const AppConfig(
+        syncEnabled: true,
+        blueskyHandle: 'user.bsky.social',
+        languageCode: 'fi',
+      ),
+    );
+    when(mockSyncService.performFullSync()).thenAnswer((_) async => false);
+    when(mockSyncService.lastError).thenReturn(null);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('fi'),
+        localizationsDelegates: const [
+          AppLocalizationsDelegate(),
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const SettingsScreen(),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.pump();
+
+    expect(
+      find.text('Synkronointi epäonnistui: Tuntematon virhe'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('Disabling reminders cancels all notifications', (
     WidgetTester tester,
   ) async {

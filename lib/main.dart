@@ -4,7 +4,6 @@
 /// medication tracking and reminder functionality with optional BlueSky sync.
 library;
 
-import 'dart:async';
 import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -68,17 +67,13 @@ class _MyAppState extends State<MyApp> {
   final ConfigService _configService = ConfigService();
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   Locale? _locale;
-  Timer? _configRefreshTimer;
 
   @override
   void initState() {
     super.initState();
     _updateLocale();
-    // Re-read config periodically to handle language changes from settings
-    _configRefreshTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
-      _updateLocale();
-    });
+    // Follow language changes made in settings.
+    _configService.configListenable.addListener(_updateLocale);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _maybePromptForNotificationPermission();
     });
@@ -125,7 +120,7 @@ class _MyAppState extends State<MyApp> {
 
   @override
   void dispose() {
-    _configRefreshTimer?.cancel();
+    _configService.configListenable.removeListener(_updateLocale);
     super.dispose();
   }
 

@@ -24,6 +24,15 @@ import 'database_adapter.dart';
 class MobileDatabaseAdapter extends DatabaseAdapter {
   static Database? _database;
 
+  final String? _databasePathOverride;
+
+  /// Creates the adapter.
+  ///
+  /// [databasePath] overrides the default on-disk location. Tests use it to
+  /// run against an in-memory database instead of the user's real data.
+  MobileDatabaseAdapter({String? databasePath})
+    : _databasePathOverride = databasePath;
+
   @override
   Future<void> init() async {
     if (_database != null) {
@@ -33,6 +42,11 @@ class MobileDatabaseAdapter extends DatabaseAdapter {
   }
 
   Future<String> _getDatabasePath() async {
+    final override = _databasePathOverride;
+    if (override != null) {
+      return override;
+    }
+
     if (Platform.isLinux) {
       final homeDir = Platform.environment['HOME'];
       if (homeDir != null && homeDir.isNotEmpty) {
@@ -149,6 +163,18 @@ class MobileDatabaseAdapter extends DatabaseAdapter {
   }
 
   @override
+  Future<List<int>> insertMedications(List<Medication> medications) async {
+    final db = await database;
+    return await db.transaction((txn) async {
+      final ids = <int>[];
+      for (final medication in medications) {
+        ids.add(await txn.insert('medications', medication.toMap()));
+      }
+      return ids;
+    });
+  }
+
+  @override
   Future<List<Medication>> getMedications() async {
     final db = await database;
     final List<Map<String, dynamic>> maps = await db.query('medications');
@@ -178,6 +204,131 @@ class MobileDatabaseAdapter extends DatabaseAdapter {
   Future<int> insertMedicationLog(MedicationLog log) async {
     final db = await database;
     return await db.insert('medication_logs', log.toMap());
+  }
+
+  @override
+  Future<Medication?> recordDose(int medicationId, DateTime takenAt) async {
+    final db = await database;
+    return await db.transaction((txn) async {
+      // The stock is read inside the transaction so that every dose is
+      // counted against the quantity that is stored at that moment.
+      final rows = await txn.query(
+        'medications',
+        where: 'id = ?',
+        whereArgs: [medicationId],
+      );
+      if (rows.isEmpty) {
+        return null;
+      }
+      final current = Medication.fromMap(rows.first);
+      if (current.quantity <= 0) {
+        return null;
+      }
+      final updated = current
+          .copyWith(quantity: current.quantity - 1)
+          .markedAsChanged(now: takenAt);
+      await txn.update(
+        'medications',
+        updated.toMap(),
+        where: 'id = ?',
+        whereArgs: [medicationId],
+      );
+      await txn.insert(
+        'medication_logs',
+        MedicationLog(medicationId: medicationId, timestamp: takenAt).toMap(),
+      );
+      return updated;
+    });
+  }
+
+  @override
+  Future<Medication?> addStock(
+    int medicationId,
+    int amount,
+    DateTime changedAt,
+  ) async {
+    if (amount < 0) {
+      throw ArgumentError.value(amount, 'amount', 'must not be negative');
+    }
+    final db = await database;
+    return await db.transaction((txn) async {
+      final rows = await txn.query(
+        'medications',
+        where: 'id = ?',
+        whereArgs: [medicationId],
+      );
+      if (rows.isEmpty) {
+        return null;
+      }
+      final current = Medication.fromMap(rows.first);
+      final updated = current
+          .copyWith(quantity: current.quantity + amount)
+          .markedAsChanged(now: changedAt);
+      await txn.update(
+        'medications',
+        updated.toMap(),
+        where: 'id = ?',
+        whereArgs: [medicationId],
+      );
+      return updated;
+    });
+  }
+
+  @override
+  Future<Medication?> changeMedication(
+    int medicationId,
+    Medication Function(Medication current) change,
+  ) async {
+    final db = await database;
+    return await db.transaction((txn) async {
+      final rows = await txn.query(
+        'medications',
+        where: 'id = ?',
+        whereArgs: [medicationId],
+      );
+      if (rows.isEmpty) {
+        return null;
+      }
+      final updated = change(Medication.fromMap(rows.first))..id = medicationId;
+      await txn.update(
+        'medications',
+        updated.toMap(),
+        where: 'id = ?',
+        whereArgs: [medicationId],
+      );
+      return updated;
+    });
+  }
+
+  @override
+  Future<bool> markMedicationSynced(
+    Medication uploaded,
+    DateTime syncedAt,
+  ) async {
+    final db = await database;
+    return await db.transaction((txn) async {
+      final rows = await txn.query(
+        'medications',
+        where: 'id = ?',
+        whereArgs: [uploaded.id],
+      );
+      if (rows.isEmpty) {
+        return false;
+      }
+      final current = Medication.fromMap(rows.first);
+      final unchanged = current.updatedAt.isAtSameMomentAs(uploaded.updatedAt);
+      await txn.update(
+        'medications',
+        {
+          'remoteId': uploaded.remoteId ?? current.remoteId,
+          if (unchanged) 'needsSync': 0,
+          if (unchanged) 'lastSynced': syncedAt.toIso8601String(),
+        },
+        where: 'id = ?',
+        whereArgs: [uploaded.id],
+      );
+      return unchanged;
+    });
   }
 
   @override
@@ -248,6 +399,13 @@ class MobileDatabaseAdapter extends DatabaseAdapter {
     return List.generate(maps.length, (i) {
       return MedicationLog.fromMap(maps[i]);
     });
+  }
+
+  @override
+  Future<void> close() async {
+    final db = _database;
+    _database = null;
+    await db?.close();
   }
 
   Future<Database> get database async {

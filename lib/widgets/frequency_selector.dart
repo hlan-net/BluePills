@@ -27,6 +27,9 @@ class FrequencySelector extends StatefulWidget {
 }
 
 class _FrequencySelectorState extends State<FrequencySelector> {
+  static const int _maxTimesPerDay = 6;
+  static const int _maxIntervalDays = 14;
+
   late FrequencyType _selectedType;
   late Set<int> _selectedDays;
   late int _timesPerDay;
@@ -37,8 +40,16 @@ class _FrequencySelectorState extends State<FrequencySelector> {
     super.initState();
     _selectedType = widget.initialPattern?.type ?? FrequencyType.daily;
     _selectedDays = widget.initialPattern?.daysOfWeek.toSet() ?? {};
-    _timesPerDay = widget.initialPattern?.timesPerDay ?? 1;
-    _intervalDays = widget.initialPattern?.intervalDays ?? 1;
+    // The dropdowns assert that their value is one of their items, so keep
+    // stored values inside the offered ranges.
+    _timesPerDay = (widget.initialPattern?.timesPerDay ?? 1).clamp(
+      1,
+      _maxTimesPerDay,
+    );
+    _intervalDays = (widget.initialPattern?.intervalDays ?? 1).clamp(
+      1,
+      _maxIntervalDays,
+    );
   }
 
   void _updatePattern() {
@@ -141,111 +152,22 @@ class _FrequencySelectorState extends State<FrequencySelector> {
           Wrap(
             spacing: 8,
             children: [
-              _DayChip(
-                label: 'Mon',
-                day: 1,
-                isSelected: _selectedDays.contains(1),
-                onToggle: (day, selected) {
-                  setState(() {
-                    if (selected) {
-                      _selectedDays.add(day);
-                    } else {
-                      _selectedDays.remove(day);
-                    }
-                    _updatePattern();
-                  });
-                },
-              ),
-              _DayChip(
-                label: 'Tue',
-                day: 2,
-                isSelected: _selectedDays.contains(2),
-                onToggle: (day, selected) {
-                  setState(() {
-                    if (selected) {
-                      _selectedDays.add(day);
-                    } else {
-                      _selectedDays.remove(day);
-                    }
-                    _updatePattern();
-                  });
-                },
-              ),
-              _DayChip(
-                label: 'Wed',
-                day: 3,
-                isSelected: _selectedDays.contains(3),
-                onToggle: (day, selected) {
-                  setState(() {
-                    if (selected) {
-                      _selectedDays.add(day);
-                    } else {
-                      _selectedDays.remove(day);
-                    }
-                    _updatePattern();
-                  });
-                },
-              ),
-              _DayChip(
-                label: 'Thu',
-                day: 4,
-                isSelected: _selectedDays.contains(4),
-                onToggle: (day, selected) {
-                  setState(() {
-                    if (selected) {
-                      _selectedDays.add(day);
-                    } else {
-                      _selectedDays.remove(day);
-                    }
-                    _updatePattern();
-                  });
-                },
-              ),
-              _DayChip(
-                label: 'Fri',
-                day: 5,
-                isSelected: _selectedDays.contains(5),
-                onToggle: (day, selected) {
-                  setState(() {
-                    if (selected) {
-                      _selectedDays.add(day);
-                    } else {
-                      _selectedDays.remove(day);
-                    }
-                    _updatePattern();
-                  });
-                },
-              ),
-              _DayChip(
-                label: 'Sat',
-                day: 6,
-                isSelected: _selectedDays.contains(6),
-                onToggle: (day, selected) {
-                  setState(() {
-                    if (selected) {
-                      _selectedDays.add(day);
-                    } else {
-                      _selectedDays.remove(day);
-                    }
-                    _updatePattern();
-                  });
-                },
-              ),
-              _DayChip(
-                label: 'Sun',
-                day: 7,
-                isSelected: _selectedDays.contains(7),
-                onToggle: (day, selected) {
-                  setState(() {
-                    if (selected) {
-                      _selectedDays.add(day);
-                    } else {
-                      _selectedDays.remove(day);
-                    }
-                    _updatePattern();
-                  });
-                },
-              ),
+              for (var day = 1; day <= 7; day++)
+                _DayChip(
+                  label: FrequencyPattern.shortDayName(localizations, day),
+                  day: day,
+                  isSelected: _selectedDays.contains(day),
+                  onToggle: (day, selected) {
+                    setState(() {
+                      if (selected) {
+                        _selectedDays.add(day);
+                      } else {
+                        _selectedDays.remove(day);
+                      }
+                      _updatePattern();
+                    });
+                  },
+                ),
             ],
           ),
           const SizedBox(height: 16),
@@ -262,7 +184,7 @@ class _FrequencySelectorState extends State<FrequencySelector> {
                 child: DropdownButton<int>(
                   value: _intervalDays,
                   isExpanded: true,
-                  items: List.generate(14, (index) => index + 1)
+                  items: List.generate(_maxIntervalDays, (index) => index + 1)
                       .map(
                         (days) =>
                             DropdownMenuItem(value: days, child: Text('$days')),
@@ -296,7 +218,7 @@ class _FrequencySelectorState extends State<FrequencySelector> {
                 child: DropdownButton<int>(
                   value: _timesPerDay,
                   isExpanded: true,
-                  items: List.generate(6, (index) => index + 1)
+                  items: List.generate(_maxTimesPerDay, (index) => index + 1)
                       .map(
                         (times) => DropdownMenuItem(
                           value: times,

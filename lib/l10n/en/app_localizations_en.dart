@@ -75,6 +75,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Failed to save medication: $error';
 
   @override
+  String get medicationNoLongerExists =>
+      'This medication no longer exists. Your changes were not saved.';
+
+  @override
   String get myMedications => 'My Medications';
 
   @override
@@ -288,6 +292,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pleaseEnterYourPDSURL => 'Please enter your PDS URL';
+
+  @override
+  String get pleaseEnterYourAppPassword => 'Please enter your app password';
+
+  @override
+  String get never => 'Never';
+
+  @override
+  String get sortByExpiration => 'Sort by Expiration';
 
   @override
   String get pleaseEnterAValidURL => 'Please enter a valid URL';
@@ -567,6 +580,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String syncFailed(String error) => 'Sync failed: $error';
+
+  @override
+  String get unknownError => 'Unknown error';
 
   @override
   String get blueskySyncEnabledSuccessfully =>

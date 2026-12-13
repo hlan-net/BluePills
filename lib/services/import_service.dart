@@ -21,7 +21,39 @@ class ImportService {
 
   ImportService._internal();
 
-  final DatabaseHelper _databaseHelper = DatabaseHelper();
+  DatabaseHelper get _databaseHelper => DatabaseHelper();
+
+  /// Parses an export file into medications ready to be inserted.
+  ///
+  /// The whole file is parsed before anything is stored, so a malformed
+  /// entry fails the import instead of leaving it half done. Ids are cleared
+  /// so that every entry is inserted as a new medication.
+  ///
+  /// Throws a [FormatException] if the content is not a list of medications.
+  @visibleForTesting
+  List<Medication> parseMedications(String jsonString) {
+    final decoded = jsonDecode(jsonString);
+    if (decoded is! List) {
+      throw const FormatException('Expected a list of medications');
+    }
+
+    return decoded.map((entry) {
+      if (entry is! Map) {
+        throw const FormatException('Expected a medication object');
+      }
+      final map = Map<String, dynamic>.from(entry);
+      if (map['name'] is! String || map['dosage'] is! String) {
+        throw const FormatException('Medication is missing name or dosage');
+      }
+      // An imported entry is a new local medication that has not been
+      // synced from this device yet.
+      return Medication.fromMap(map)
+        ..id = null
+        ..remoteId = null
+        ..lastSynced = null
+        ..needsSync = true;
+    }).toList();
+  }
 
   /// Imports medications from a JSON file selected by the user.
   ///
@@ -32,6 +64,9 @@ class ImportService {
   /// Only JSON files are accepted by the file picker. The file must contain an array
   /// of medication objects in the format produced by [ExportService.exportMedications].
   ///
+  /// Returns `false` if the user cancelled the file picker and nothing was
+  /// imported, `true` once the selected file has been imported.
+  ///
   /// Throws an exception if the import operation fails (e.g., invalid file format,
   /// database error).
   ///
@@ -40,7 +75,7 @@ class ImportService {
   /// final importService = ImportService();
   /// await importService.importMedications();
   /// ```
-  Future<void> importMedications() async {
+  Future<bool> importMedications() async {
     try {
       // Use file_picker to select a file
       final file = await FilePicker.pickFile(
@@ -48,21 +83,26 @@ class ImportService {
         allowedExtensions: ['json'],
       );
 
-      if (file != null) {
-        final jsonString = utf8.decode(await file.readAsBytes());
-        final List<dynamic> jsonList = jsonDecode(jsonString);
-
-        for (var jsonMed in jsonList) {
-          final medication = Medication.fromMap(jsonMed);
-          // Set id to null to ensure a new medication is created
-          medication.id = null;
-          await _databaseHelper.insertMedication(medication);
-        }
+      if (file == null) {
+        return false;
       }
+
+      final medications = parseMedications(
+        utf8.decode(await file.readAsBytes()),
+      );
+      await insertAll(medications);
+      return true;
     } catch (e) {
       // Handle exceptions
       debugPrint('Error importing medications: $e');
       rethrow;
     }
+  }
+
+  /// Stores [medications] as one unit: an import either adds every
+  /// medication or none.
+  @visibleForTesting
+  Future<void> insertAll(List<Medication> medications) async {
+    await _databaseHelper.insertMedications(medications);
   }
 }

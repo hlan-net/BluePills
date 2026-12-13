@@ -76,6 +76,10 @@ class AppLocalizationsFi extends AppLocalizations {
       'Lääkkeen tallennus epäonnistui: $error';
 
   @override
+  String get medicationNoLongerExists =>
+      'Tätä lääkettä ei enää ole. Muutoksia ei tallennettu.';
+
+  @override
   String get myMedications => 'Omat lääkkeet';
 
   @override
@@ -292,6 +296,15 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get pleaseEnterYourPDSURL => 'Anna PDS URL';
+
+  @override
+  String get pleaseEnterYourAppPassword => 'Anna sovellussalasanasi';
+
+  @override
+  String get never => 'Ei koskaan';
+
+  @override
+  String get sortByExpiration => 'Järjestä vanhenemispäivän mukaan';
 
   @override
   String get pleaseEnterAValidURL => 'Anna kelvollinen URL';
@@ -574,6 +587,9 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String syncFailed(String error) => 'Synkronointi epäonnistui: $error';
+
+  @override
+  String get unknownError => 'Tuntematon virhe';
 
   @override
   String get blueskySyncEnabledSuccessfully =>

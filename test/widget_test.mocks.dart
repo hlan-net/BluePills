@@ -14,6 +14,7 @@ import 'package:bluepills/models/medication_log.dart' as _i7;
 import 'package:bluepills/notifications/notification_helper.dart' as _i3;
 import 'package:bluepills/services/config_service.dart' as _i8;
 import 'package:bluepills/services/sync_service.dart' as _i9;
+import 'package:flutter/foundation.dart' as _i11;
 import 'package:mockito/mockito.dart' as _i1;
 
 // ignore_for_file: type=lint
@@ -45,6 +46,12 @@ class _FakeNotificationPermissionStatus_1 extends _i1.SmartFake
   ) : super(parent, parentInvocation);
 }
 
+class _FakeValueListenable_2<T> extends _i1.SmartFake
+    implements _i11.ValueListenable<T> {
+  _FakeValueListenable_2(Object parent, Invocation parentInvocation)
+    : super(parent, parentInvocation);
+}
+
 /// A class which mocks [DatabaseAdapter].
 ///
 /// See the documentation for Mockito's code generation for more information.
@@ -69,6 +76,14 @@ class MockDatabaseAdapter extends _i1.Mock implements _i4.DatabaseAdapter {
             returnValue: _i5.Future<int>.value(0),
           )
           as _i5.Future<int>);
+
+  @override
+  _i5.Future<List<int>> insertMedications(List<_i6.Medication>? medications) =>
+      (super.noSuchMethod(
+            Invocation.method(#insertMedications, [medications]),
+            returnValue: _i5.Future<List<int>>.value(<int>[]),
+          )
+          as _i5.Future<List<int>>);
 
   @override
   _i5.Future<List<_i6.Medication>> getMedications() =>
@@ -103,6 +118,51 @@ class MockDatabaseAdapter extends _i1.Mock implements _i4.DatabaseAdapter {
             returnValue: _i5.Future<int>.value(0),
           )
           as _i5.Future<int>);
+
+  @override
+  _i5.Future<_i6.Medication?> recordDose(
+    int? medicationId,
+    DateTime? takenAt,
+  ) =>
+      (super.noSuchMethod(
+            Invocation.method(#recordDose, [medicationId, takenAt]),
+            returnValue: _i5.Future<_i6.Medication?>.value(),
+          )
+          as _i5.Future<_i6.Medication?>);
+
+  @override
+  _i5.Future<_i6.Medication?> addStock(
+    int? medicationId,
+    int? amount,
+    DateTime? changedAt,
+  ) =>
+      (super.noSuchMethod(
+            Invocation.method(#addStock, [medicationId, amount, changedAt]),
+            returnValue: _i5.Future<_i6.Medication?>.value(),
+          )
+          as _i5.Future<_i6.Medication?>);
+
+  @override
+  _i5.Future<_i6.Medication?> changeMedication(
+    int? medicationId,
+    _i6.Medication Function(_i6.Medication)? change,
+  ) =>
+      (super.noSuchMethod(
+            Invocation.method(#changeMedication, [medicationId, change]),
+            returnValue: _i5.Future<_i6.Medication?>.value(),
+          )
+          as _i5.Future<_i6.Medication?>);
+
+  @override
+  _i5.Future<bool> markMedicationSynced(
+    _i6.Medication? uploaded,
+    DateTime? syncedAt,
+  ) =>
+      (super.noSuchMethod(
+            Invocation.method(#markMedicationSynced, [uploaded, syncedAt]),
+            returnValue: _i5.Future<bool>.value(false),
+          )
+          as _i5.Future<bool>);
 
   @override
   _i5.Future<List<_i7.MedicationLog>> getMedicationLogs(int? medicationId) =>
@@ -157,6 +217,15 @@ class MockDatabaseAdapter extends _i1.Mock implements _i4.DatabaseAdapter {
             returnValue: _i5.Future<String?>.value(),
           )
           as _i5.Future<String?>);
+
+  @override
+  _i5.Future<void> close() =>
+      (super.noSuchMethod(
+            Invocation.method(#close, []),
+            returnValue: _i5.Future<void>.value(),
+            returnValueForMissingStub: _i5.Future<void>.value(),
+          )
+          as _i5.Future<void>);
 }
 
 /// A class which mocks [ConfigService].
@@ -174,6 +243,17 @@ class MockConfigService extends _i1.Mock implements _i8.ConfigService {
             returnValue: _FakeAppConfig_0(this, Invocation.getter(#config)),
           )
           as _i2.AppConfig);
+
+  @override
+  _i11.ValueListenable<_i2.AppConfig> get configListenable =>
+      (super.noSuchMethod(
+            Invocation.getter(#configListenable),
+            returnValue: _FakeValueListenable_2<_i2.AppConfig>(
+              this,
+              Invocation.getter(#configListenable),
+            ),
+          )
+          as _i11.ValueListenable<_i2.AppConfig>);
 
   @override
   bool get isSyncEnabled =>
@@ -420,6 +500,7 @@ class MockNotificationHelper extends _i1.Mock
     required DateTime? scheduledTime,
     _i10.FrequencyPattern? frequencyPattern,
     bool? repeat = true,
+    String? payload,
   }) =>
       (super.noSuchMethod(
             Invocation.method(#scheduleNotification, [], {
@@ -429,6 +510,7 @@ class MockNotificationHelper extends _i1.Mock
               #scheduledTime: scheduledTime,
               #frequencyPattern: frequencyPattern,
               #repeat: repeat,
+              #payload: payload,
             }),
             returnValue: _i5.Future<void>.value(),
             returnValueForMissingStub: _i5.Future<void>.value(),

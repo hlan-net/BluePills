@@ -8,6 +8,8 @@ library;
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:bluepills/models/frequency.dart';
+import 'package:bluepills/models/frequency_pattern.dart';
 import 'package:bluepills/models/medication.dart';
 import 'package:bluepills/services/config_service.dart';
 
@@ -26,10 +28,14 @@ import 'package:bluepills/services/config_service.dart';
 /// final medications = await atService.fetchMedications();
 /// ```
 class ATProtocolService {
-  static final ATProtocolService _instance = ATProtocolService._internal();
+  static ATProtocolService _instance = ATProtocolService._internal();
 
   /// Returns the singleton instance of the ATProtocolService.
   factory ATProtocolService() => _instance;
+
+  /// Sets the singleton instance of the ATProtocolService (used for testing).
+  @visibleForTesting
+  static set instance(ATProtocolService service) => _instance = service;
 
   ATProtocolService._internal();
 
@@ -107,7 +113,7 @@ class ATProtocolService {
         final records = data['records'] as List;
 
         return records.map((record) {
-          final medication = _parseATProtoRecord(record);
+          final medication = parseATProtoRecord(record);
           return medication;
         }).toList();
       } else {
@@ -135,7 +141,7 @@ class ATProtocolService {
       }
 
       final config = _configService.config;
-      final record = _buildATProtoRecord(medication);
+      final record = buildATProtoRecord(medication);
 
       final response = await http.post(
         Uri.parse('${config.pdsUrl}/xrpc/com.atproto.repo.putRecord'),
@@ -198,33 +204,109 @@ class ATProtocolService {
     }
   }
 
-  Map<String, dynamic> _buildATProtoRecord(Medication medication) {
+  /// Builds the JSON-encodable AT Protocol record for [medication].
+  @visibleForTesting
+  Map<String, dynamic> buildATProtoRecord(Medication medication) {
+    final pattern = medication.frequencyPattern;
     return {
       '\$type': 'app.bluepills.medication',
       'name': medication.name,
       'dosage': medication.dosage,
       'quantity': medication.quantity,
-      'frequency': medication.frequency,
+      // Enums are not JSON-encodable; store the stable enum name.
+      'frequency': medication.frequency.name,
       'reminderTime': medication.reminderTime.toIso8601String(),
       'createdAt': medication.createdAt.toIso8601String(),
       'updatedAt': medication.updatedAt.toIso8601String(),
+      'isAsNeeded': medication.isAsNeeded,
+      if (pattern != null)
+        'frequencyPattern': {
+          'type': pattern.type.name,
+          'daysOfWeek': pattern.daysOfWeek,
+          if (pattern.intervalDays != null)
+            'intervalDays': pattern.intervalDays,
+          'timesPerDay': pattern.timesPerDay,
+          'specificTimes': pattern.specificTimes
+              .map((time) => time.toIso8601String())
+              .toList(),
+        },
+      if (medication.expirationDate != null)
+        'expirationDate': medication.expirationDate!.toIso8601String(),
+      if (medication.storageLocation != null)
+        'storageLocation': medication.storageLocation,
     };
   }
 
-  Medication _parseATProtoRecord(Map<String, dynamic> record) {
+  /// Parses a record returned by `com.atproto.repo.listRecords`.
+  @visibleForTesting
+  Medication parseATProtoRecord(Map<String, dynamic> record) {
     final value = record['value'];
+    final quantity = value['quantity'];
+    final expirationDate = value['expirationDate'];
+    final storageLocation = value['storageLocation'];
     return Medication(
       remoteId: record['uri']?.split('/').last,
       name: value['name'],
       dosage: value['dosage'],
-      quantity: 0,
-      frequency: value['frequency'],
+      quantity: quantity is int ? quantity : 0,
+      frequency: _parseFrequency(value['frequency']),
+      frequencyPattern: _parseFrequencyPattern(value['frequencyPattern']),
       reminderTime: DateTime.parse(value['reminderTime']),
       createdAt: DateTime.parse(value['createdAt']),
       updatedAt: DateTime.parse(value['updatedAt']),
+      expirationDate: expirationDate is String
+          ? DateTime.tryParse(expirationDate)
+          : null,
+      storageLocation: storageLocation is String ? storageLocation : null,
+      isAsNeeded: value['isAsNeeded'] == true,
       needsSync: false, // Just fetched from remote
       lastSynced: DateTime.now(),
     );
+  }
+
+  /// Reads an optional frequency pattern, returning null when the record has
+  /// none or its pattern type is not known to this version.
+  FrequencyPattern? _parseFrequencyPattern(dynamic value) {
+    if (value is! Map) return null;
+    FrequencyType? type;
+    for (final candidate in FrequencyType.values) {
+      if (candidate.name == value['type']) type = candidate;
+    }
+    if (type == null) return null;
+
+    final daysOfWeek = value['daysOfWeek'];
+    final intervalDays = value['intervalDays'];
+    final timesPerDay = value['timesPerDay'];
+    final specificTimes = value['specificTimes'];
+    return FrequencyPattern(
+      type: type,
+      daysOfWeek: daysOfWeek is List
+          ? daysOfWeek.whereType<int>().toList()
+          : const [],
+      intervalDays: intervalDays is int ? intervalDays : null,
+      timesPerDay: timesPerDay is int ? timesPerDay : 1,
+      specificTimes: specificTimes is List
+          ? specificTimes
+                .whereType<String>()
+                .map(DateTime.tryParse)
+                .whereType<DateTime>()
+                .toList()
+          : const [],
+    );
+  }
+
+  /// Reads a frequency stored as an enum name, tolerating an enum index and
+  /// falling back to once daily for unknown values.
+  Frequency _parseFrequency(dynamic value) {
+    if (value is String) {
+      for (final frequency in Frequency.values) {
+        if (frequency.name == value) return frequency;
+      }
+    }
+    if (value is int && value >= 0 && value < Frequency.values.length) {
+      return Frequency.values[value];
+    }
+    return Frequency.onceDaily;
   }
 
   String _generateRKey() {

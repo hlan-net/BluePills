@@ -11,8 +11,8 @@ import 'package:bluepills/database/database_helper.dart';
 import 'package:bluepills/models/frequency.dart';
 import 'package:bluepills/models/frequency_pattern.dart';
 import 'package:bluepills/models/medication.dart';
-import 'package:bluepills/models/medication_log.dart';
 import 'package:bluepills/services/config_service.dart';
+import 'package:bluepills/utils/calendar_days.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -199,13 +199,19 @@ class NotificationHelper {
       return;
     }
 
+    // The plugin callback is synchronous, so failures of the async handlers
+    // have to be caught here or they become unhandled zone errors.
     if (details.actionId == actionTake) {
-      _handleTakeAction(medicationId);
+      _handleTakeAction(medicationId).catchError((Object e) {
+        debugPrint('Error handling take action: $e');
+      });
       return;
     }
 
     if (details.actionId == actionSnooze) {
-      _handleSnoozeAction(medicationId);
+      _handleSnoozeAction(medicationId).catchError((Object e) {
+        debugPrint('Error handling snooze action: $e');
+      });
     }
   }
 
@@ -216,11 +222,10 @@ class NotificationHelper {
       return;
     }
 
-    final updatedMed = med.copyWith(quantity: med.quantity - 1);
-    await db.updateMedication(updatedMed);
-    await db.insertMedicationLog(
-      MedicationLog(medicationId: med.id!, timestamp: DateTime.now()),
-    );
+    final updatedMed = await db.recordDose(med);
+    if (updatedMed == null) {
+      return;
+    }
     await _scheduleNextOccurrenceIfNeeded(updatedMed);
     debugPrint('Logged dose for ${med.name} from notification action');
   }
@@ -239,6 +244,9 @@ class NotificationHelper {
       body: 'Time to take your ${med.dosage}!',
       scheduledTime: snoozeTime,
       repeat: false,
+      // The notification id carries the snooze offset, but the actions must
+      // still act on the medication itself.
+      payload: med.id!.toString(),
     );
     debugPrint('Snoozed ${med.name} for 15 minutes');
   }
@@ -349,6 +357,10 @@ class NotificationHelper {
 
   /// Schedules a notification to be displayed.
   ///
+  /// [payload] is the medication id the notification actions act on. It
+  /// defaults to [id], which is correct for regular reminders where the
+  /// notification id is the medication id.
+  ///
   /// [repeat] (default true) aligns the notification to recur at
   /// [scheduledTime]'s time-of-day rather than firing once at the exact
   /// instant given, dropping seconds in the process. Pass `repeat: false`
@@ -361,6 +373,7 @@ class NotificationHelper {
     required DateTime scheduledTime,
     FrequencyPattern? frequencyPattern,
     bool repeat = true,
+    String? payload,
   }) async {
     DateTimeComponents? matchDateTimeComponents;
     if (!repeat) {
@@ -432,7 +445,7 @@ class NotificationHelper {
       ),
       androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
       matchDateTimeComponents: matchDateTimeComponents,
-      payload: id.toString(),
+      payload: payload ?? id.toString(),
     );
   }
 
@@ -507,7 +520,7 @@ class NotificationHelper {
       medicationNames: sortedNames,
     );
 
-    final dayCode = key.alertDate.difference(DateTime(2020, 1, 1)).inDays;
+    final dayCode = calendarDaysBetween(DateTime(2020, 1, 1), key.alertDate);
     final notificationId =
         groupedExpirationIdOffset + (key.daysBefore * 100000) + dayCode;
 

@@ -17,6 +17,7 @@ import 'package:bluepills/services/export_service.dart' as _i13;
 import 'package:bluepills/services/google_drive_service.dart' as _i9;
 import 'package:bluepills/services/import_service.dart' as _i14;
 import 'package:bluepills/services/sync_service.dart' as _i6;
+import 'package:flutter/foundation.dart' as _i16;
 import 'package:google_sign_in_all_platforms/google_sign_in_all_platforms.dart'
     as _i10;
 import 'package:googleapis/drive/v3.dart' as _i12;
@@ -51,6 +52,12 @@ class _FakeNotificationPermissionStatus_1 extends _i1.SmartFake
   ) : super(parent, parentInvocation);
 }
 
+class _FakeValueListenable_2<T> extends _i1.SmartFake
+    implements _i16.ValueListenable<T> {
+  _FakeValueListenable_2(Object parent, Invocation parentInvocation)
+    : super(parent, parentInvocation);
+}
+
 /// A class which mocks [ConfigService].
 ///
 /// See the documentation for Mockito's code generation for more information.
@@ -66,6 +73,17 @@ class MockConfigService extends _i1.Mock implements _i4.ConfigService {
             returnValue: _FakeAppConfig_0(this, Invocation.getter(#config)),
           )
           as _i2.AppConfig);
+
+  @override
+  _i16.ValueListenable<_i2.AppConfig> get configListenable =>
+      (super.noSuchMethod(
+            Invocation.getter(#configListenable),
+            returnValue: _FakeValueListenable_2<_i2.AppConfig>(
+              this,
+              Invocation.getter(#configListenable),
+            ),
+          )
+          as _i16.ValueListenable<_i2.AppConfig>);
 
   @override
   bool get isSyncEnabled =>
@@ -369,9 +387,26 @@ class MockImportService extends _i1.Mock implements _i14.ImportService {
   }
 
   @override
-  _i5.Future<void> importMedications() =>
+  List<_i7.Medication> parseMedications(String? jsonString) =>
+      (super.noSuchMethod(
+            Invocation.method(#parseMedications, [jsonString]),
+            returnValue: <_i7.Medication>[],
+          )
+          as List<_i7.Medication>);
+
+  @override
+  _i5.Future<bool> importMedications() =>
       (super.noSuchMethod(
             Invocation.method(#importMedications, []),
+            returnValue: _i5.Future<bool>.value(false),
+            returnValueForMissingStub: _i5.Future<bool>.value(false),
+          )
+          as _i5.Future<bool>);
+
+  @override
+  _i5.Future<void> insertAll(List<_i7.Medication>? medications) =>
+      (super.noSuchMethod(
+            Invocation.method(#insertAll, [medications]),
             returnValue: _i5.Future<void>.value(),
             returnValueForMissingStub: _i5.Future<void>.value(),
           )
@@ -477,6 +512,7 @@ class MockNotificationHelper extends _i1.Mock
     required DateTime? scheduledTime,
     _i15.FrequencyPattern? frequencyPattern,
     bool? repeat = true,
+    String? payload,
   }) =>
       (super.noSuchMethod(
             Invocation.method(#scheduleNotification, [], {
@@ -486,6 +522,7 @@ class MockNotificationHelper extends _i1.Mock
               #scheduledTime: scheduledTime,
               #frequencyPattern: frequencyPattern,
               #repeat: repeat,
+              #payload: payload,
             }),
             returnValue: _i5.Future<void>.value(),
             returnValueForMissingStub: _i5.Future<void>.value(),

@@ -1,9 +1,8 @@
 # BluePills 💊
 
-[![CI/CD](https://github.com/hlan-net/BluePills/actions/workflows/ci.yml/badge.svg)](https://github.com/your-username/BluePills/actions/workflows/ci.yml)
-[![Security](https://github.com/hlan-net/BluePills/actions/workflows/security.yml/badge.svg)](https://github.com/your-username/BluePills/security)
+[![CI/CD](https://github.com/hlan-net/BluePills/actions/workflows/ci.yml/badge.svg)](https://github.com/hlan-net/BluePills/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Flutter](https://img.shields.io/badge/Flutter-3.8+-blue.svg)](https://flutter.dev/)
+[![Flutter](https://img.shields.io/badge/Flutter-3.47+-blue.svg)](https://flutter.dev/)
 
 A **privacy-focused medication management app** that gives users complete control over their health data through optional BlueSky AT Protocol synchronization. Start local, sync when ready.
 
@@ -36,10 +35,17 @@ A **privacy-focused medication management app** that gives users complete contro
 
 ### 🔄 **Smart Synchronization**
 - ✅ **Google Drive Backup**: Secure cloud backup with auto-restore
-- ✅ **AT Protocol Integration**: Uses BlueSky's decentralized network
-- ✅ **Conflict Resolution**: Intelligent sync with timestamp-based merging
-- ✅ **Background Sync**: Automatic synchronization when enabled
-- ✅ **Manual Control**: Sync on-demand via settings
+- 🚧 **AT Protocol Integration**: Uses BlueSky's decentralized network
+- 🚧 **Conflict Resolution**: Sync with timestamp-based merging
+- 🚧 **Background Sync**: Automatic synchronization when enabled
+- 🚧 **Manual Control**: Sync on-demand via settings
+
+> **Status:** BlueSky sync is experimental and does not work end to end yet.
+> The app stores the sync settings, but it does not sign in to the PDS, so a
+> sync currently fails with "Not authenticated with BlueSky". Google Drive
+> backup needs your own OAuth client id and secret in
+> `lib/services/google_drive_service.dart`; the repository only contains
+> placeholders.
 
 ### 💾 **Data Management**
 - ✅ **Export/Import**: Transfer data between devices via JSON
@@ -64,7 +70,7 @@ flutter run
 
 ### **Option 2: Manual Setup**
 ```bash
-# Prerequisites: Flutter 3.8+
+# Prerequisites: Flutter 3.47+ (Dart 3.8+)
 git clone https://github.com/hlan-net/BluePills.git
 cd BluePills
 
@@ -85,7 +91,7 @@ flutter run
 - 📦 **Direct APK**: Download from [Releases](https://github.com/hlan-net/BluePills/releases)
 
 ### **Web App**
-- 🌐 **Progressive Web App**: [https://hlan-net.github.io/BluePills](https://your-username.github.io/BluePills)
+- 🌐 **Progressive Web App**: [https://hlan-net.github.io/BluePills](https://hlan-net.github.io/BluePills)
 - ✅ **Works Offline**: Full functionality without internet
 
 ### **Desktop**
@@ -305,6 +311,6 @@ BluePills is open source software licensed under the [MIT License](LICENSE).
 
 **Made with ❤️ for privacy-conscious healthcare**
 
-[🌟 Star](https://github.com/hlan-net/BluePills/stargazers) • [🍴 Fork](https://github.com/your-username/BluePills/fork) • [📝 Contribute](docs/CONTRIBUTING.md) • [🔒 Security](docs/SECURITY.md)
+[🌟 Star](https://github.com/hlan-net/BluePills/stargazers) • [🍴 Fork](https://github.com/hlan-net/BluePills/fork) • [📝 Contribute](docs/CONTRIBUTING.md) • [🔒 Security](docs/SECURITY.md)
 
 </div>

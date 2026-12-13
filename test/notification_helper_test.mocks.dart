@@ -53,6 +53,14 @@ class MockDatabaseAdapter extends _i1.Mock implements _i2.DatabaseAdapter {
           as _i3.Future<int>);
 
   @override
+  _i3.Future<List<int>> insertMedications(List<_i4.Medication>? medications) =>
+      (super.noSuchMethod(
+            Invocation.method(#insertMedications, [medications]),
+            returnValue: _i3.Future<List<int>>.value(<int>[]),
+          )
+          as _i3.Future<List<int>>);
+
+  @override
   _i3.Future<List<_i4.Medication>> getMedications() =>
       (super.noSuchMethod(
             Invocation.method(#getMedications, []),
@@ -85,6 +93,51 @@ class MockDatabaseAdapter extends _i1.Mock implements _i2.DatabaseAdapter {
             returnValue: _i3.Future<int>.value(0),
           )
           as _i3.Future<int>);
+
+  @override
+  _i3.Future<_i4.Medication?> recordDose(
+    int? medicationId,
+    DateTime? takenAt,
+  ) =>
+      (super.noSuchMethod(
+            Invocation.method(#recordDose, [medicationId, takenAt]),
+            returnValue: _i3.Future<_i4.Medication?>.value(),
+          )
+          as _i3.Future<_i4.Medication?>);
+
+  @override
+  _i3.Future<_i4.Medication?> addStock(
+    int? medicationId,
+    int? amount,
+    DateTime? changedAt,
+  ) =>
+      (super.noSuchMethod(
+            Invocation.method(#addStock, [medicationId, amount, changedAt]),
+            returnValue: _i3.Future<_i4.Medication?>.value(),
+          )
+          as _i3.Future<_i4.Medication?>);
+
+  @override
+  _i3.Future<_i4.Medication?> changeMedication(
+    int? medicationId,
+    _i4.Medication Function(_i4.Medication)? change,
+  ) =>
+      (super.noSuchMethod(
+            Invocation.method(#changeMedication, [medicationId, change]),
+            returnValue: _i3.Future<_i4.Medication?>.value(),
+          )
+          as _i3.Future<_i4.Medication?>);
+
+  @override
+  _i3.Future<bool> markMedicationSynced(
+    _i4.Medication? uploaded,
+    DateTime? syncedAt,
+  ) =>
+      (super.noSuchMethod(
+            Invocation.method(#markMedicationSynced, [uploaded, syncedAt]),
+            returnValue: _i3.Future<bool>.value(false),
+          )
+          as _i3.Future<bool>);
 
   @override
   _i3.Future<List<_i5.MedicationLog>> getMedicationLogs(int? medicationId) =>

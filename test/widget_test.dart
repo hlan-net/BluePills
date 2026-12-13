@@ -11,6 +11,8 @@ import 'package:bluepills/models/frequency.dart';
 import 'package:bluepills/services/config_service.dart';
 import 'package:bluepills/services/sync_service.dart';
 import 'package:bluepills/models/app_config.dart';
+import 'package:bluepills/screens/add_stock_screen.dart';
+import 'package:bluepills/screens/medication_details_screen.dart';
 import 'package:bluepills/screens/medication_form_screen.dart';
 import 'package:bluepills/screens/medication_list_screen.dart';
 import 'package:bluepills/l10n/app_localizations.dart';
@@ -113,6 +115,12 @@ void main() {
         find.byIcon(Icons.event),
         findsAtLeastNWidgets(1),
       ); // Expiration icon
+
+      // The banner reports the real count and can be dismissed
+      expect(find.text('Critically low stock (1)'), findsOneWidget);
+      await tester.tap(find.text('Dismiss'));
+      await tester.pump();
+      expect(find.text('Critically low stock (1)'), findsNothing);
     },
   );
 
@@ -360,6 +368,45 @@ void main() {
     verifyNever(mockDatabaseAdapter.deleteMedication(any));
   });
 
+  testWidgets('Confirming delete removes the medication before alerts are '
+      'rebuilt, even if notifications fail', (WidgetTester tester) async {
+    final med = Medication(
+      id: 1,
+      name: 'To Delete',
+      dosage: '10mg',
+      quantity: 10,
+      frequency: Frequency.onceDaily,
+      reminderTime: DateTime.now(),
+    );
+
+    when(mockDatabaseAdapter.getMedications()).thenAnswer((_) async => [med]);
+    when(
+      mockDatabaseAdapter.getMedicationLogsForToday(),
+    ).thenAnswer((_) async => []);
+    when(mockDatabaseAdapter.deleteMedication(1)).thenAnswer((_) async => 1);
+    when(
+      mockNotificationHelper.cancelExpirationNotifications(1),
+    ).thenThrow(Exception('notifications unavailable'));
+
+    await tester.pumpWidget(createTestWidget(const MedicationListScreen()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.delete));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+
+    verifyInOrder([
+      mockDatabaseAdapter.deleteMedication(1),
+      mockNotificationHelper.cancelNotification(1),
+      mockNotificationHelper.cancelNotification(
+        NotificationHelper.snoozeIdOffset + 1,
+      ),
+      mockNotificationHelper.cancelExpirationNotifications(1),
+    ]);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Sync button is shown and can be tapped when enabled', (
     WidgetTester tester,
   ) async {
@@ -395,13 +442,11 @@ void main() {
 
     when(mockDatabaseAdapter.getMedications()).thenAnswer((_) async => [med]);
     when(
+      mockDatabaseAdapter.recordDose(1, any),
+    ).thenAnswer((_) async => med.copyWith(quantity: 1));
+    when(
       mockDatabaseAdapter.getMedicationLogsForToday(),
     ).thenAnswer((_) async => []);
-    when(mockDatabaseAdapter.updateMedication(any)).thenAnswer((_) async => 1);
-    when(
-      mockDatabaseAdapter.insertMedicationLog(any),
-    ).thenAnswer((_) async => 1);
-
     await tester.pumpWidget(createTestWidget(const MedicationListScreen()));
     await tester.pumpAndSettle();
 
@@ -422,11 +467,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final updatedMed =
-        verify(mockDatabaseAdapter.updateMedication(captureAny)).captured.single
-            as Medication;
-    verify(mockDatabaseAdapter.insertMedicationLog(any)).called(1);
-    expect(updatedMed.quantity, 1);
+    verify(mockDatabaseAdapter.recordDose(1, any)).called(1);
     expect(find.text('Logged dose for Painkiller'), findsOneWidget);
   });
 
@@ -464,7 +505,65 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    verifyNever(mockDatabaseAdapter.updateMedication(any));
+    verifyNever(mockDatabaseAdapter.recordDose(any, any));
     expect(find.text('No Antibiotic left in stock'), findsOneWidget);
+  });
+
+  testWidgets('Details screen opens the form in edit mode', (
+    WidgetTester tester,
+  ) async {
+    final med = Medication(
+      id: 7,
+      name: 'Ibuprofen',
+      dosage: '400mg',
+      quantity: 12,
+      frequency: Frequency.onceDaily,
+      reminderTime: DateTime(2025, 1, 1, 8),
+    );
+
+    await tester.pumpWidget(
+      createTestWidget(MedicationDetailsScreen(medication: med)),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.edit));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(MedicationFormScreen), findsOneWidget);
+    expect(find.text('Edit Medication'), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, 'Ibuprofen'), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, '400mg'), findsOneWidget);
+  });
+
+  testWidgets('Add stock rejects negative amounts and stores valid ones', (
+    WidgetTester tester,
+  ) async {
+    final med = Medication(
+      id: 3,
+      name: 'Vitamin D',
+      dosage: '10ug',
+      quantity: 5,
+      frequency: Frequency.onceDaily,
+      reminderTime: DateTime(2025, 1, 1, 8),
+    );
+    when(
+      mockDatabaseAdapter.addStock(any, any, any),
+    ).thenAnswer((_) async => med.copyWith(quantity: 25));
+
+    await tester.pumpWidget(createTestWidget(AddStockScreen(medication: med)));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextFormField), '-20');
+    await tester.tap(find.byType(ElevatedButton));
+    await tester.pumpAndSettle();
+
+    verifyNever(mockDatabaseAdapter.addStock(any, any, any));
+    expect(find.text('Please enter a valid number'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField), '20');
+    await tester.tap(find.byType(ElevatedButton));
+    await tester.pumpAndSettle();
+
+    verify(mockDatabaseAdapter.addStock(3, 20, any)).called(1);
   });
 }

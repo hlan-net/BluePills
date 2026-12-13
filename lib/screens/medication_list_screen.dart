@@ -12,6 +12,7 @@ import 'package:bluepills/services/sync_service.dart';
 import 'package:bluepills/widgets/today_medications_widget.dart';
 import 'package:bluepills/screens/adherence_screen.dart';
 import 'package:bluepills/notifications/notification_helper.dart';
+import 'package:bluepills/utils/calendar_days.dart';
 
 /// The main screen displaying the list of medications.
 class MedicationListScreen extends StatefulWidget {
@@ -31,24 +32,9 @@ class _MedicationListScreenState extends State<MedicationListScreen>
   bool _showOnlyExpiringSoon = false;
   bool _showOnlyExpired = false;
   bool _sortByExpiration = false;
+  bool _criticalStockBannerDismissed = false;
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
-
-  String _getFrequencyText(
-    Frequency frequency,
-    AppLocalizations localizations,
-  ) {
-    switch (frequency) {
-      case Frequency.onceDaily:
-        return localizations.onceDaily;
-      case Frequency.twiceDaily:
-        return localizations.twiceDaily;
-      case Frequency.threeTimesDaily:
-        return localizations.threeTimesDaily;
-      case Frequency.asNeeded:
-        return localizations.asNeeded;
-    }
-  }
 
   Color _getExpirationColor(int? days) {
     if (days == null) return Colors.grey;
@@ -105,8 +91,15 @@ class _MedicationListScreenState extends State<MedicationListScreen>
   }
 
   Future<void> _takeMedication(Medication med) async {
-    if (med.quantity <= 0) {
+    // Nothing is recorded when the stored stock has run out in the meantime.
+    final recorded = med.quantity > 0
+        ? await DatabaseHelper().recordDose(med)
+        : null;
+    if (recorded == null) {
       if (!mounted) return;
+      if (med.quantity > 0) {
+        _refreshMedicationList();
+      }
       final localizations = AppLocalizations.of(context)!;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -116,12 +109,6 @@ class _MedicationListScreenState extends State<MedicationListScreen>
       );
       return;
     }
-
-    final updatedMedication = med.copyWith(quantity: med.quantity - 1);
-    await DatabaseHelper().updateMedication(updatedMedication);
-    await DatabaseHelper().insertMedicationLog(
-      MedicationLog(medicationId: med.id!, timestamp: DateTime.now()),
-    );
 
     if (!mounted) return;
 
@@ -207,8 +194,15 @@ class _MedicationListScreenState extends State<MedicationListScreen>
     final selectedMed = await _selectMedication();
     if (selectedMed == null || !mounted) return;
 
-    if (selectedMed.quantity <= 0) {
+    // Nothing is recorded when the stored stock has run out in the meantime.
+    final recorded = selectedMed.quantity > 0
+        ? await DatabaseHelper().recordDose(selectedMed)
+        : null;
+    if (recorded == null) {
       if (!mounted) return;
+      if (selectedMed.quantity > 0) {
+        _refreshMedicationList();
+      }
       final localizations = AppLocalizations.of(context)!;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -220,14 +214,6 @@ class _MedicationListScreenState extends State<MedicationListScreen>
       );
       return;
     }
-
-    final updatedMedication = selectedMed.copyWith(
-      quantity: selectedMed.quantity - 1,
-    );
-    await DatabaseHelper().updateMedication(updatedMedication);
-    await DatabaseHelper().insertMedicationLog(
-      MedicationLog(medicationId: selectedMed.id!, timestamp: DateTime.now()),
-    );
 
     if (!mounted) return;
 
@@ -268,9 +254,20 @@ class _MedicationListScreenState extends State<MedicationListScreen>
       pickedTime.minute,
     );
 
-    // Update medication reminder time
-    final updatedMed = selectedMed.copyWith(reminderTime: scheduledTime);
-    await DatabaseHelper().updateMedication(updatedMed);
+    // Update the reminder time of the medication as it is stored now
+    final updatedMed = await DatabaseHelper().changeMedication(
+      selectedMed.id!,
+      (stored) =>
+          stored.copyWith(reminderTime: scheduledTime).markedAsChanged(),
+    );
+    if (updatedMed == null) {
+      if (!mounted) return;
+      _refreshMedicationList();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(localizations.medicationNoLongerExists)),
+      );
+      return;
+    }
 
     // Schedule the notification
     try {
@@ -360,7 +357,7 @@ class _MedicationListScreenState extends State<MedicationListScreen>
         ),
       ),
       actions: [
-        _buildSortAction(),
+        _buildSortAction(localizations),
         _buildLowStockAction(localizations),
         _buildExpiringSoonAction(localizations),
         _buildAdherenceAction(context),
@@ -371,13 +368,13 @@ class _MedicationListScreenState extends State<MedicationListScreen>
     );
   }
 
-  Widget _buildSortAction() {
+  Widget _buildSortAction(AppLocalizations localizations) {
     return IconButton(
       icon: Icon(
         _sortByExpiration ? Icons.sort_by_alpha : Icons.history,
         color: _sortByExpiration ? Colors.white : null,
       ),
-      tooltip: 'Sort by Expiration',
+      tooltip: localizations.sortByExpiration,
       onPressed: _toggleSortByExpiration,
     );
   }
@@ -464,7 +461,8 @@ class _MedicationListScreenState extends State<MedicationListScreen>
       context,
       MaterialPageRoute(builder: (context) => const SettingsScreen()),
     );
-    if (mounted) setState(() {});
+    // Import and restore in settings change the stored medications.
+    if (mounted) _refreshMedicationList();
   }
 
   Future<void> _performSync(
@@ -522,13 +520,14 @@ class _MedicationListScreenState extends State<MedicationListScreen>
     List<Medication> medications,
   ) {
     final displayMedications = _prepareDisplayMedications(medications);
-    final hasCriticalStock = displayMedications.any(
-      (med) => med.getDaysOfSupply() < 3,
-    );
+    final criticalStockCount = displayMedications
+        .where((med) => med.getDaysOfSupply() < 3)
+        .length;
 
     return Column(
       children: [
-        if (hasCriticalStock) _buildCriticalStockBanner(localizations),
+        if (criticalStockCount > 0 && !_criticalStockBannerDismissed)
+          _buildCriticalStockBanner(localizations, criticalStockCount),
         Expanded(
           child: ListView(
             children: [
@@ -588,18 +587,22 @@ class _MedicationListScreenState extends State<MedicationListScreen>
     return a.expirationDate!.compareTo(b.expirationDate!);
   }
 
-  Widget _buildCriticalStockBanner(AppLocalizations localizations) {
+  Widget _buildCriticalStockBanner(AppLocalizations localizations, int count) {
     return MaterialBanner(
       padding: const EdgeInsets.all(16),
       content: Text(
-        localizations.criticallyLowStock(1),
+        localizations.criticallyLowStock(count),
         style: const TextStyle(color: Colors.white),
       ),
       backgroundColor: Colors.red,
       actions: [
         TextButton(
           onPressed: () {
-            ScaffoldMessenger.of(context).hideCurrentMaterialBanner();
+            // The banner is part of this screen's layout rather than shown
+            // through ScaffoldMessenger, so it has to be hidden via state.
+            setState(() {
+              _criticalStockBannerDismissed = true;
+            });
           },
           child: Text(
             localizations.dismiss,
@@ -698,12 +701,7 @@ class _MedicationListScreenState extends State<MedicationListScreen>
         final logs = snapshot.data!;
         logs.sort((a, b) => b.timestamp.compareTo(a.timestamp));
         final lastTaken = logs.first.timestamp;
-        final now = DateTime.now();
-        final daysAgo = DateTime(now.year, now.month, now.day)
-            .difference(
-              DateTime(lastTaken.year, lastTaken.month, lastTaken.day),
-            )
-            .inDays;
+        final daysAgo = calendarDaysBetween(lastTaken, DateTime.now());
 
         return Text(
           localizations.lastTakenDaysAgo(daysAgo),
@@ -769,7 +767,7 @@ class _MedicationListScreenState extends State<MedicationListScreen>
           children: [
             Text(
               '${localizations.dosageLabel} ${medication.dosage}'
-              '${medication.isAsNeeded ? '' : ' - ${localizations.frequencyLabel} ${_getFrequencyText(medication.frequency, localizations)}'}'
+              '${medication.isAsNeeded ? '' : ' - ${localizations.frequencyLabel} ${medication.frequency.localizedName(localizations)}'}'
               ' - ${localizations.quantityLabel} ${medication.quantity}'
               '${!medication.isAsNeeded && medication.getDaysOfSupply() < 9999 ? ' (${localizations.daysOfSupply(medication.getDaysOfSupply())})' : ''}',
             ),
@@ -893,9 +891,23 @@ class _MedicationListScreenState extends State<MedicationListScreen>
       ),
     );
     if (confirm == true) {
-      await NotificationHelper().cancelNotification(medication.id!);
-      await NotificationHelper().cancelExpirationNotifications(medication.id!);
-      await DatabaseHelper().deleteMedication(medication.id!);
+      final id = medication.id!;
+      // Delete first: the grouped expiration alerts are rebuilt from the
+      // database, so they must no longer see this medication.
+      await DatabaseHelper().deleteMedication(id);
+      try {
+        final notifications = NotificationHelper();
+        await notifications.cancelNotification(id);
+        await notifications.cancelNotification(
+          NotificationHelper.snoozeIdOffset + id,
+        );
+        await notifications.cancelExpirationNotifications(id);
+      } catch (e) {
+        // Notifications are unavailable on some platforms; that must not
+        // prevent the medication from being deleted.
+        debugPrint('Error cancelling notifications: $e');
+      }
+      if (!mounted) return;
       _refreshMedicationList();
     }
   }

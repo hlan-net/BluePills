@@ -86,9 +86,61 @@ class DatabaseHelper {
     return await _adapter.deleteMedication(id);
   }
 
+  /// Inserts all [medications] as one unit: either every entry is stored
+  /// or none is. Returns the IDs of the inserted medications, in order.
+  Future<List<int>> insertMedications(List<Medication> medications) async {
+    return await _adapter.insertMedications(medications);
+  }
+
   /// Inserts a new medication log entry into the database.
   Future<int> insertMedicationLog(MedicationLog log) async {
     return await _adapter.insertMedicationLog(log);
+  }
+
+  /// Records one taken dose of [medication].
+  ///
+  /// Decrements the stored stock by one, writes a dose log entry and marks
+  /// the medication as changed so the new quantity is picked up by sync. The
+  /// stock check, the stock change and the log entry are handled as one
+  /// unit, based on the quantity that is stored at that moment.
+  /// Returns the stored medication, or null when nothing was recorded
+  /// because the medication no longer exists or has no stock left.
+  Future<Medication?> recordDose(
+    Medication medication, {
+    DateTime? takenAt,
+  }) async {
+    return await _adapter.recordDose(medication.id!, takenAt ?? DateTime.now());
+  }
+
+  /// Adds [amount] units to the stored stock of [medication] and marks it
+  /// as changed. The increase is applied to the quantity that is stored at
+  /// that moment. Returns the stored medication, or null when the
+  /// medication no longer exists.
+  Future<Medication?> addStock(Medication medication, int amount) async {
+    return await _adapter.addStock(medication.id!, amount, DateTime.now());
+  }
+
+  /// Applies [change] to the medication with [medicationId] as it is stored
+  /// at that moment, reading and writing it as one unit. Returns the stored
+  /// result, or null when the medication no longer exists.
+  Future<Medication?> changeMedication(
+    int medicationId,
+    Medication Function(Medication current) change,
+  ) async {
+    return await _adapter.changeMedication(medicationId, change);
+  }
+
+  /// Stores the result of uploading [uploaded]: its remote id is kept, and
+  /// it is marked as synced unless the stored record was changed after
+  /// [uploaded] was read. Returns whether it was marked as synced.
+  Future<bool> markMedicationSynced(
+    Medication uploaded, {
+    DateTime? syncedAt,
+  }) async {
+    return await _adapter.markMedicationSynced(
+      uploaded,
+      syncedAt ?? DateTime.now(),
+    );
   }
 
   /// Retrieves all medication logs for a specific medication ID.
@@ -114,5 +166,12 @@ class DatabaseHelper {
   /// Returns the file path of the database, or null if not applicable.
   Future<String?> getDatabasePath() async {
     return await _adapter.getDatabasePath();
+  }
+
+  /// Closes the database so its file can be safely replaced.
+  ///
+  /// Call [init] again before using the database afterwards.
+  Future<void> close() async {
+    await _adapter.close();
   }
 }
