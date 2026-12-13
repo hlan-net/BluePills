@@ -109,6 +109,32 @@ void main() {
     expect((await helper.getMedications()).single.quantity, 10);
   });
 
+  test('an older remote record leaves a never synced change alone', () async {
+    await helper.insertMedication(
+      build(quantity: 10, updatedAt: DateTime(2025, 3, 1), synced: false),
+    );
+
+    await SyncService().mergeRemoteMedications([
+      build(quantity: 7, updatedAt: DateTime(2025, 2, 1)),
+    ], await helper.getMedications());
+
+    final kept = (await helper.getMedications()).single;
+    expect(kept.quantity, 10);
+    expect(kept.needsSync, isTrue);
+  });
+
+  test('a newer remote record updates a never synced record', () async {
+    await helper.insertMedication(
+      build(quantity: 10, updatedAt: DateTime(2025, 1, 1), synced: false),
+    );
+
+    await SyncService().mergeRemoteMedications([
+      build(quantity: 7, updatedAt: DateTime(2025, 2, 1)),
+    ], await helper.getMedications());
+
+    expect((await helper.getMedications()).single.quantity, 7);
+  });
+
   test('a full sync keeps the local stock it has just uploaded', () async {
     await helper.insertMedication(
       build(quantity: 10, updatedAt: DateTime(2025, 3, 1), synced: false),

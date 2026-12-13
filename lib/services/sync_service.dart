@@ -137,6 +137,11 @@ class SyncService {
     // 2. Use a more complex merge strategy
     // 3. Keep both versions and let the user decide
 
+    if (local.needsSync && !remote.updatedAt.isAfter(local.updatedAt)) {
+      // Local has a pending change at least as recent as the remote record
+      return false;
+    }
+
     if (local.lastSynced == null) {
       // Local was never synced, prioritize remote
       return true;
