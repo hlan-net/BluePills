@@ -65,7 +65,7 @@ class SyncService {
       }
 
       // Step 5: Download and merge remote changes
-      await _mergeRemoteMedications(remoteMedications, localMedications);
+      await mergeRemoteMedications(remoteMedications, localMedications);
 
       // Step 6: Update last sync time
       await _configService.updateLastSyncTime();
@@ -80,7 +80,11 @@ class SyncService {
     }
   }
 
-  Future<void> _mergeRemoteMedications(
+  /// Applies [remoteMedications] to local storage: unknown records are
+  /// added and records newer than their local copy replace its synced
+  /// fields, including the stock quantity.
+  @visibleForTesting
+  Future<void> mergeRemoteMedications(
     List<Medication> remoteMedications,
     List<Medication> localMedications,
   ) async {
@@ -105,6 +109,7 @@ class SyncService {
           final mergedMedication = localMedication.copyWith(
             name: remoteMedication.name,
             dosage: remoteMedication.dosage,
+            quantity: remoteMedication.quantity,
             frequency: remoteMedication.frequency,
             frequencyPattern: remoteMedication.frequencyPattern,
             reminderTime: remoteMedication.reminderTime,
