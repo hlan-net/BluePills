@@ -77,6 +77,18 @@ void main() {
     expect(adherence([med], dailyLogs(1, 2)), 100.0);
   });
 
+  test('counts a dose only on a day the medication was scheduled', () {
+    // The window holds one Monday, 9 June 2025.
+    final med = medication(
+      id: 1,
+      pattern: FrequencyPattern.specificDays(daysOfWeek: [DateTime.monday]),
+    );
+
+    // Doses logged Tuesday to Saturday do not cover the Monday dose.
+    expect(adherence([med], dailyLogs(1, 5)), 0.0);
+    expect(adherence([med], dailyLogs(1, 6)), 100.0);
+  });
+
   test('ignores as-needed doses and never exceeds 100%', () {
     final scheduled = medication(id: 1);
     final asNeeded = medication(id: 2, isAsNeeded: true);

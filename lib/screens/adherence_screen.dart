@@ -19,7 +19,8 @@ import 'package:bluepills/utils/calendar_days.dart';
 /// Expected doses come from every scheduled medication, whether it uses a
 /// structured frequency pattern or the simple frequency setting. Days before
 /// a medication was created are not counted, and as-needed medications are
-/// ignored for both expected and taken doses.
+/// ignored for both expected and taken doses. A logged dose counts as taken
+/// only when its medication was scheduled on the day of the log.
 @visibleForTesting
 double calculateAdherence({
   required List<Medication> medications,
@@ -28,20 +29,24 @@ double calculateAdherence({
   required DateTime now,
 }) {
   final startDate = now.subtract(duration);
-  final scheduledIds = <int?>{};
+  final scheduled = <int?, Medication>{};
   var expectedDoses = 0;
+
+  bool isScheduledOn(Medication medication, DateTime day) {
+    if (calendarDaysBetween(medication.createdAt, day) < 0) return false;
+    final pattern = medication.frequencyPattern;
+    return pattern == null ||
+        pattern.shouldTakeOnDate(day, medication.createdAt);
+  }
 
   for (final medication in medications) {
     final dosesPerDay = medication.requiredDosesPerDay;
     if (dosesPerDay <= 0) continue;
-    scheduledIds.add(medication.id);
+    scheduled[medication.id] = medication;
 
-    final pattern = medication.frequencyPattern;
     for (var i = 0; i < duration.inDays; i++) {
       final day = startDate.add(Duration(days: i));
-      if (calendarDaysBetween(medication.createdAt, day) < 0) continue;
-      if (pattern == null ||
-          pattern.shouldTakeOnDate(day, medication.createdAt)) {
+      if (isScheduledOn(medication, day)) {
         expectedDoses += dosesPerDay;
       }
     }
@@ -51,14 +56,13 @@ double calculateAdherence({
     return 100.0;
   }
 
-  final takenDoses = logs
-      .where(
-        (log) =>
-            scheduledIds.contains(log.medicationId) &&
-            log.timestamp.isAfter(startDate) &&
-            log.timestamp.isBefore(now),
-      )
-      .length;
+  final takenDoses = logs.where((log) {
+    final medication = scheduled[log.medicationId];
+    return medication != null &&
+        log.timestamp.isAfter(startDate) &&
+        log.timestamp.isBefore(now) &&
+        isScheduledOn(medication, log.timestamp);
+  }).length;
 
   return math.min(takenDoses / expectedDoses * 100, 100.0);
 }
