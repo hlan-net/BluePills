@@ -149,21 +149,29 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
       }
 
       try {
-        final newMedication = Medication(
-          id: widget.medication?.id,
+        final original = widget.medication;
+        final quantity = int.tryParse(_quantityController.text) ?? 0;
+
+        // Builds the medication from the form. When editing, [stored] is
+        // the record as it is stored at save time: identity and sync
+        // metadata come from it (createdAt anchors every-N-days schedules,
+        // remoteId links the remote record), and so does the quantity
+        // unless it was changed in the form.
+        Medication fromForm(Medication? stored) => Medication(
+          id: stored?.id,
           name: _nameController.text,
           dosage: _dosageController.text,
-          quantity: int.tryParse(_quantityController.text) ?? 0,
+          quantity: stored != null && quantity == original?.quantity
+              ? stored.quantity
+              : quantity,
           frequency: _selectedFrequency,
           frequencyPattern: (_useAdvancedFrequency && !_isAsNeeded)
               ? _selectedFrequencyPattern
               : null,
           reminderTime: _selectedReminderTime,
-          // Keep identity and sync metadata when editing. createdAt anchors
-          // every-N-days schedules, and remoteId links the remote record.
-          remoteId: widget.medication?.remoteId,
-          lastSynced: widget.medication?.lastSynced,
-          createdAt: widget.medication?.createdAt,
+          remoteId: stored?.remoteId,
+          lastSynced: stored?.lastSynced,
+          createdAt: stored?.createdAt,
           expirationDate: _selectedExpirationDate,
           storageLocation: _storageLocationController.text.isNotEmpty
               ? _storageLocationController.text
@@ -171,11 +179,29 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
           isAsNeeded: _isAsNeeded,
         );
 
-        if (widget.medication == null) {
-          final newId = await DatabaseHelper().insertMedication(newMedication);
-          newMedication.id = newId;
+        final Medication newMedication;
+        if (original == null) {
+          newMedication = fromForm(null);
+          newMedication.id = await DatabaseHelper().insertMedication(
+            newMedication,
+          );
         } else {
-          await DatabaseHelper().updateMedication(newMedication);
+          final saved = await DatabaseHelper().changeMedication(
+            original.id!,
+            (stored) => fromForm(stored).markedAsChanged(),
+          );
+          if (saved == null) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(localizations.medicationNoLongerExists),
+                  backgroundColor: Colors.orange,
+                ),
+              );
+            }
+            return;
+          }
+          newMedication = saved;
         }
 
         // --- Notification Management ---

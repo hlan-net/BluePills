@@ -75,6 +75,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Failed to save medication: $error';
 
   @override
+  String get medicationNoLongerExists =>
+      'This medication no longer exists. Your changes were not saved.';
+
+  @override
   String get myMedications => 'My Medications';
 
   @override

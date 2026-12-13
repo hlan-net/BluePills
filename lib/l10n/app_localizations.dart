@@ -41,6 +41,7 @@ abstract class AppLocalizations {
   String get saveAndAddMore;
   String get medicationSavedAddAnother;
   String failedToSaveMedication(String error);
+  String get medicationNoLongerExists;
   String get myMedications;
   String get noMedicationsYet;
   String get tapThePlusButtonToAdd;

@@ -76,6 +76,10 @@ class AppLocalizationsFi extends AppLocalizations {
       'Lääkkeen tallennus epäonnistui: $error';
 
   @override
+  String get medicationNoLongerExists =>
+      'Tätä lääkettä ei enää ole. Muutoksia ei tallennettu.';
+
+  @override
   String get myMedications => 'Omat lääkkeet';
 
   @override

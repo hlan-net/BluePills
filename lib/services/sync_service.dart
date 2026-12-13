@@ -182,15 +182,10 @@ class SyncService {
   }
 
   Future<void> markMedicationForSync(int medicationId) async {
-    final medications = await _databaseHelper.getMedications();
-    final medication = medications
-        .where((m) => m.id == medicationId)
-        .firstOrNull;
-
-    if (medication != null) {
-      final updatedMedication = medication.copyWith(needsSync: true);
-      await _databaseHelper.updateMedication(updatedMedication);
-    }
+    await _databaseHelper.changeMedication(
+      medicationId,
+      (stored) => stored.copyWith(needsSync: true),
+    );
   }
 
   /// Perform a background sync if conditions are met

@@ -76,6 +76,10 @@ class AppLocalizationsSv extends AppLocalizations {
       'Det gick inte att spara medicinen: $error';
 
   @override
+  String get medicationNoLongerExists =>
+      'Den här medicinen finns inte längre. Ändringarna sparades inte.';
+
+  @override
   String get myMedications => 'Mina mediciner';
 
   @override

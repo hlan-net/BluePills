@@ -78,6 +78,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Fehler beim Speichern des Medikaments: $error';
 
   @override
+  String get medicationNoLongerExists =>
+      'Dieses Medikament existiert nicht mehr. Die Änderungen wurden nicht gespeichert.';
+
+  @override
   String get myMedications => 'Meine Medikamente';
 
   @override

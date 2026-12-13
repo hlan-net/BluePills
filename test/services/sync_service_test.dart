@@ -187,4 +187,24 @@ void main() {
     expect(local.quantity, 9);
     expect(local.needsSync, isTrue);
   });
+
+  test('marking for sync keeps the stored stock', () async {
+    final id = await helper.insertMedication(
+      build(quantity: 10, updatedAt: DateTime(2025, 3, 1)),
+    );
+
+    final dose = helper.recordDose((await helper.getMedication(id))!);
+    final mark = SyncService().markMedicationForSync(id);
+    await Future.wait([dose, mark]);
+
+    final local = (await helper.getMedications()).single;
+    expect(local.quantity, 9);
+    expect(local.needsSync, isTrue);
+  });
+
+  test('marking a deleted medication for sync stores nothing', () async {
+    await SyncService().markMedicationForSync(404);
+
+    expect(await helper.getMedications(), isEmpty);
+  });
 }

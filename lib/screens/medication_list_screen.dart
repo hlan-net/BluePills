@@ -254,11 +254,20 @@ class _MedicationListScreenState extends State<MedicationListScreen>
       pickedTime.minute,
     );
 
-    // Update medication reminder time
-    final updatedMed = selectedMed
-        .copyWith(reminderTime: scheduledTime)
-        .markedAsChanged();
-    await DatabaseHelper().updateMedication(updatedMed);
+    // Update the reminder time of the medication as it is stored now
+    final updatedMed = await DatabaseHelper().changeMedication(
+      selectedMed.id!,
+      (stored) =>
+          stored.copyWith(reminderTime: scheduledTime).markedAsChanged(),
+    );
+    if (updatedMed == null) {
+      if (!mounted) return;
+      _refreshMedicationList();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(localizations.medicationNoLongerExists)),
+      );
+      return;
+    }
 
     // Schedule the notification
     try {
