@@ -123,24 +123,26 @@ class BackupService {
         await _dbHelper.init();
         await _dbHelper.getMedications();
       } catch (_) {
-        try {
-          if (swapped) {
-            // Remove whatever the restored database left behind before the
-            // previous files return to their place.
-            await _dbHelper.close();
-            for (final suffix in suffixes) {
+        // Every step below runs even if an earlier one fails, so the
+        // previous files always return to their place and the error that
+        // interrupted the restore is the one reported.
+        if (swapped) {
+          // Remove whatever the restored database left behind before the
+          // previous files return to their place.
+          await _attempt(_dbHelper.close);
+          for (final suffix in suffixes) {
+            await _attempt(() async {
               final file = File('$dbPath$suffix');
               if (await file.exists()) {
                 await file.delete();
               }
-            }
+            });
           }
-          for (final path in setAside) {
-            await File('$path$asideSuffix').rename(path);
-          }
-        } finally {
-          await _dbHelper.init();
         }
+        for (final path in setAside) {
+          await _attempt(() => File('$path$asideSuffix').rename(path));
+        }
+        await _attempt(_dbHelper.init);
         rethrow;
       }
       for (final path in setAside) {
@@ -154,6 +156,15 @@ class BackupService {
     }
 
     return true;
+  }
+
+  /// Runs [step] and logs a failure instead of propagating it.
+  Future<void> _attempt(Future<void> Function() step) async {
+    try {
+      await step();
+    } catch (e) {
+      debugPrint('Restore rollback step failed: $e');
+    }
   }
 
   /// Checks for a newer backup on Google Drive and restores it if available.

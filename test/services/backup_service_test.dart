@@ -16,6 +16,7 @@ class _FakeAdapter extends Fake implements DatabaseAdapter {
   final String path;
   final List<String> events;
   bool failOpen = false;
+  bool failCloseOfRestored = false;
 
   @override
   Future<void> init() async {
@@ -30,7 +31,12 @@ class _FakeAdapter extends Fake implements DatabaseAdapter {
   Future<List<Medication>> getMedications() async => [];
 
   @override
-  Future<void> close() async => events.add('close');
+  Future<void> close() async {
+    events.add('close');
+    if (failCloseOfRestored && File(path).readAsStringSync() == 'restored') {
+      throw StateError('close failed');
+    }
+  }
 
   @override
   Future<String?> getDatabasePath() async => path;
@@ -106,7 +112,9 @@ void main() {
 
   setUp(() {
     events.clear();
-    adapter.failOpen = false;
+    adapter
+      ..failOpen = false
+      ..failCloseOfRestored = false;
     driveService
       ..failDownload = false
       ..writeNothing = false
@@ -170,6 +178,24 @@ void main() {
   test('a backup that cannot be opened keeps the existing database', () async {
     journalFile.writeAsStringSync('journal');
     adapter.failOpen = true;
+
+    await expectLater(BackupService().restore(), throwsFormatException);
+
+    expect(dbFile.readAsStringSync(), 'original');
+    expect(journalFile.readAsStringSync(), 'journal');
+    expect(tempDir.listSync().map((f) => f.uri.pathSegments.last).toSet(), {
+      'medications.db',
+      'medications.db-journal',
+    });
+    expect(events, ['download', 'close', 'init', 'close', 'init']);
+  });
+
+  test('a failing rollback step still puts the existing database back and '
+      'reports the original error', () async {
+    journalFile.writeAsStringSync('journal');
+    adapter
+      ..failOpen = true
+      ..failCloseOfRestored = true;
 
     await expectLater(BackupService().restore(), throwsFormatException);
 
