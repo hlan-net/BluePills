@@ -35,7 +35,11 @@ class WebDatabaseAdapter extends DatabaseAdapter {
   }
 
   @override
-  Future<List<int>> insertMedications(List<Medication> medications) async {
+  Future<List<int>> insertMedications(List<Medication> medications) {
+    return _inOrder(() => _insertMedications(medications));
+  }
+
+  Future<List<int>> _insertMedications(List<Medication> medications) async {
     final List<Map<String, dynamic>> stored = _getFromLocalStorage();
     // Like SQLite's AUTOINCREMENT, never hand out an id that was used before.
     // Dose logs outlive their medication, so reusing the id of a deleted
@@ -68,7 +72,11 @@ class WebDatabaseAdapter extends DatabaseAdapter {
   }
 
   @override
-  Future<int> updateMedication(Medication medication) async {
+  Future<int> updateMedication(Medication medication) {
+    return _inOrder(() => _updateMedication(medication));
+  }
+
+  Future<int> _updateMedication(Medication medication) async {
     final List<Map<String, dynamic>> medications = _getFromLocalStorage();
     int index = medications.indexWhere((m) => m['id'] == medication.id);
     if (index >= 0) {
@@ -80,7 +88,11 @@ class WebDatabaseAdapter extends DatabaseAdapter {
   }
 
   @override
-  Future<int> deleteMedication(int id) async {
+  Future<int> deleteMedication(int id) {
+    return _inOrder(() => _deleteMedication(id));
+  }
+
+  Future<int> _deleteMedication(int id) async {
     final List<Map<String, dynamic>> medications = _getFromLocalStorage();
     int initialLength = medications.length;
     medications.removeWhere((m) => m['id'] == id);
@@ -92,7 +104,16 @@ class WebDatabaseAdapter extends DatabaseAdapter {
     List<Map<String, dynamic>> medications,
   ) async {
     final String data = jsonEncode(medications);
-    await _prefs.setString('medications', data);
+    await _requireStored(await _prefs.setString('medications', data));
+  }
+
+  /// Throws when the browser storage did not accept a write, after bringing
+  /// the values held in memory back in line with what is stored.
+  Future<void> _requireStored(bool stored) async {
+    if (!stored) {
+      await _prefs.reload();
+      throw StateError('The browser storage did not accept the change.');
+    }
   }
 
   List<Map<String, dynamic>> _getFromLocalStorage() {
@@ -127,7 +148,7 @@ class WebDatabaseAdapter extends DatabaseAdapter {
     return _inOrder(() => _recordDose(medicationId, takenAt));
   }
 
-  /// Runs [change] after every earlier stock or sync state change has
+  /// Runs [change] after every earlier medication change has
   /// finished, so that each one works on the result of the previous one.
   Future<T> _inOrder<T>(Future<T> Function() change) {
     final result = _lastDose.then((_) => change());
@@ -152,7 +173,7 @@ class WebDatabaseAdapter extends DatabaseAdapter {
       final updated = current
           .copyWith(quantity: current.quantity + amount)
           .markedAsChanged(now: changedAt);
-      await updateMedication(updated);
+      await _updateMedication(updated);
       return updated;
     });
   }
@@ -172,7 +193,7 @@ class WebDatabaseAdapter extends DatabaseAdapter {
           ..needsSync = false
           ..lastSynced = syncedAt;
       }
-      await updateMedication(current);
+      await _updateMedication(current);
       return unchanged;
     });
   }
@@ -188,7 +209,7 @@ class WebDatabaseAdapter extends DatabaseAdapter {
     // Medications and logs live under separate keys, so put the previous
     // medications back if the log cannot be written.
     final previous = _prefs.getString('medications');
-    await updateMedication(updated);
+    await _updateMedication(updated);
     try {
       await insertMedicationLog(
         MedicationLog(medicationId: medicationId, timestamp: takenAt),
@@ -262,7 +283,7 @@ class WebDatabaseAdapter extends DatabaseAdapter {
 
   Future<void> _saveLogsToLocalStorage(List<Map<String, dynamic>> logs) async {
     final String data = jsonEncode(logs);
-    await _prefs.setString('medication_logs', data);
+    await _requireStored(await _prefs.setString('medication_logs', data));
   }
 
   List<Map<String, dynamic>> _getLogsFromLocalStorage() {

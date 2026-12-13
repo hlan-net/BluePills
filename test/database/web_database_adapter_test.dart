@@ -4,6 +4,22 @@ import 'package:bluepills/models/medication.dart';
 import 'package:bluepills/models/medication_log.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
+
+/// A store that does not accept writes to the keys in [rejectedKeys].
+class _RejectingStore extends InMemorySharedPreferencesStore {
+  _RejectingStore() : super.empty();
+
+  final Set<String> rejectedKeys = {};
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async {
+    if (rejectedKeys.contains(key)) {
+      return false;
+    }
+    return super.setValue(valueType, key, value);
+  }
+}
 
 void main() {
   late WebDatabaseAdapter adapter;
@@ -68,6 +84,36 @@ void main() {
     );
 
     expect((await adapter.getMedication(id))!.quantity, 10);
+  });
+
+  test('recordDose keeps the stock when the log is not accepted', () async {
+    final store = _RejectingStore();
+    SharedPreferences.setMockInitialValues({});
+    SharedPreferencesStorePlatform.instance = store;
+    adapter = WebDatabaseAdapter();
+    await adapter.init();
+    final id = await adapter.insertMedication(buildMedication('Dose'));
+    store.rejectedKeys.add('flutter.medication_logs');
+
+    await expectLater(
+      adapter.recordDose(id, DateTime(2025, 3, 1)),
+      throwsStateError,
+    );
+
+    expect((await adapter.getMedication(id))!.quantity, 10);
+    expect(await adapter.getAllLogs(), isEmpty);
+  });
+
+  test('medication changes are applied in the order they are made', () async {
+    final id = await adapter.insertMedication(buildMedication('Order'));
+    final edited = (await adapter.getMedication(id))!.copyWith(quantity: 3);
+
+    final stock = adapter.addStock(id, 5, DateTime(2025, 3, 1));
+    final edit = adapter.updateMedication(edited);
+    final dose = adapter.recordDose(id, DateTime(2025, 3, 2));
+    await Future.wait([stock, edit, dose]);
+
+    expect((await adapter.getMedication(id))!.quantity, 2);
   });
 
   test('recordDose counts simultaneous doses against the stock', () async {
