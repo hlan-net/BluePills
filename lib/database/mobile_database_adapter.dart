@@ -247,6 +247,9 @@ class MobileDatabaseAdapter extends DatabaseAdapter {
     int amount,
     DateTime changedAt,
   ) async {
+    if (amount < 0) {
+      throw ArgumentError.value(amount, 'amount', 'must not be negative');
+    }
     final db = await database;
     return await db.transaction((txn) async {
       final rows = await txn.query(

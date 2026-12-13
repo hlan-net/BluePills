@@ -141,6 +141,9 @@ class WebDatabaseAdapter extends DatabaseAdapter {
     int amount,
     DateTime changedAt,
   ) {
+    if (amount < 0) {
+      throw ArgumentError.value(amount, 'amount', 'must not be negative');
+    }
     return _inOrder(() async {
       final current = await getMedication(medicationId);
       if (current == null) {

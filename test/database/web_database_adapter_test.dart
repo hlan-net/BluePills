@@ -86,6 +86,17 @@ void main() {
     expect(await adapter.getMedicationLogs(id), hasLength(1));
   });
 
+  test('addStock adds to the stock and rejects a negative amount', () async {
+    final id = await adapter.insertMedication(buildMedication('First'));
+    final changedAt = DateTime(2025, 3, 1, 9);
+
+    final returned = await adapter.addStock(id, 5, changedAt);
+
+    expect(returned!.quantity, 15);
+    expect(() => adapter.addStock(id, -20, changedAt), throwsArgumentError);
+    expect((await adapter.getMedication(id))!.quantity, 15);
+  });
+
   test('persists data across adapter instances', () async {
     await adapter.insertMedication(buildMedication('Persisted'));
 

@@ -65,7 +65,8 @@ abstract class DatabaseAdapter {
   ///
   /// The stored stock is read, increased and written as one unit, and the
   /// medication is marked as changed at [changedAt]. Returns the stored
-  /// medication, or null when the medication does not exist.
+  /// medication, or null when the medication does not exist. Throws an
+  /// [ArgumentError] when [amount] is negative.
   Future<Medication?> addStock(
     int medicationId,
     int amount,

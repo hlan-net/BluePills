@@ -184,6 +184,17 @@ void main() {
     expect(await adapter.addStock(id + 1, 5, changedAt), isNull);
   });
 
+  test('addStock rejects a negative amount', () async {
+    final id = await adapter.insertMedication(buildMedication());
+    final before = (await adapter.getMedication(id))!.quantity;
+
+    await expectLater(
+      () => adapter.addStock(id, -20, DateTime(2025, 3, 1, 9)),
+      throwsArgumentError,
+    );
+    expect((await adapter.getMedication(id))!.quantity, before);
+  });
+
   test('markMedicationSynced marks an unchanged medication', () async {
     final id = await adapter.insertMedication(buildMedication());
     final uploaded = (await adapter.getMedication(id))!..remoteId = 'abc';
