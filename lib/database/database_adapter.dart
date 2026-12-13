@@ -60,6 +60,26 @@ abstract class DatabaseAdapter {
   /// the medication does not exist or has no stock left.
   Future<Medication?> recordDose(int medicationId, DateTime takenAt);
 
+  /// Adds [amount] units to the stock of the medication with
+  /// [medicationId].
+  ///
+  /// The stored stock is read, increased and written as one unit, and the
+  /// medication is marked as changed at [changedAt]. Returns the stored
+  /// medication, or null when the medication does not exist.
+  Future<Medication?> addStock(
+    int medicationId,
+    int amount,
+    DateTime changedAt,
+  );
+
+  /// Stores the result of uploading [uploaded] at [syncedAt].
+  ///
+  /// The remote id of [uploaded] is always stored. The medication is marked
+  /// as synced only when the stored record still has the `updatedAt` of
+  /// [uploaded]; a record that was changed in the meantime stays queued for
+  /// the next sync. Returns whether the medication was marked as synced.
+  Future<bool> markMedicationSynced(Medication uploaded, DateTime syncedAt);
+
   /// Retrieves all medication log entries for a given medication ID.
   Future<List<MedicationLog>> getMedicationLogs(int medicationId);
 

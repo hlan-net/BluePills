@@ -124,9 +124,54 @@ class WebDatabaseAdapter extends DatabaseAdapter {
   Future<Medication?> recordDose(int medicationId, DateTime takenAt) {
     // Doses are recorded one after another so that each one is counted
     // against the stock left by the previous one.
-    final result = _lastDose.then((_) => _recordDose(medicationId, takenAt));
+    return _inOrder(() => _recordDose(medicationId, takenAt));
+  }
+
+  /// Runs [change] after every earlier stock or sync state change has
+  /// finished, so that each one works on the result of the previous one.
+  Future<T> _inOrder<T>(Future<T> Function() change) {
+    final result = _lastDose.then((_) => change());
     _lastDose = result.then<void>((_) {}, onError: (_) {});
     return result;
+  }
+
+  @override
+  Future<Medication?> addStock(
+    int medicationId,
+    int amount,
+    DateTime changedAt,
+  ) {
+    return _inOrder(() async {
+      final current = await getMedication(medicationId);
+      if (current == null) {
+        return null;
+      }
+      final updated = current
+          .copyWith(quantity: current.quantity + amount)
+          .markedAsChanged(now: changedAt);
+      await updateMedication(updated);
+      return updated;
+    });
+  }
+
+  @override
+  Future<bool> markMedicationSynced(Medication uploaded, DateTime syncedAt) {
+    return _inOrder(() async {
+      final id = uploaded.id;
+      final current = id == null ? null : await getMedication(id);
+      if (current == null) {
+        return false;
+      }
+      final unchanged = current.updatedAt.isAtSameMomentAs(uploaded.updatedAt);
+      current.remoteId = uploaded.remoteId ?? current.remoteId;
+      if (unchanged) {
+        current
+          ..needsSync = false
+          ..lastSynced = syncedAt;
+      }
+      await updateMedication(current);
+      return unchanged;
+    });
   }
 
   Future<Medication?> _recordDose(int medicationId, DateTime takenAt) async {

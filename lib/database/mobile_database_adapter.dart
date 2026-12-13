@@ -242,6 +242,67 @@ class MobileDatabaseAdapter extends DatabaseAdapter {
   }
 
   @override
+  Future<Medication?> addStock(
+    int medicationId,
+    int amount,
+    DateTime changedAt,
+  ) async {
+    final db = await database;
+    return await db.transaction((txn) async {
+      final rows = await txn.query(
+        'medications',
+        where: 'id = ?',
+        whereArgs: [medicationId],
+      );
+      if (rows.isEmpty) {
+        return null;
+      }
+      final current = Medication.fromMap(rows.first);
+      final updated = current
+          .copyWith(quantity: current.quantity + amount)
+          .markedAsChanged(now: changedAt);
+      await txn.update(
+        'medications',
+        updated.toMap(),
+        where: 'id = ?',
+        whereArgs: [medicationId],
+      );
+      return updated;
+    });
+  }
+
+  @override
+  Future<bool> markMedicationSynced(
+    Medication uploaded,
+    DateTime syncedAt,
+  ) async {
+    final db = await database;
+    return await db.transaction((txn) async {
+      final rows = await txn.query(
+        'medications',
+        where: 'id = ?',
+        whereArgs: [uploaded.id],
+      );
+      if (rows.isEmpty) {
+        return false;
+      }
+      final current = Medication.fromMap(rows.first);
+      final unchanged = current.updatedAt.isAtSameMomentAs(uploaded.updatedAt);
+      await txn.update(
+        'medications',
+        {
+          'remoteId': uploaded.remoteId ?? current.remoteId,
+          if (unchanged) 'needsSync': 0,
+          if (unchanged) 'lastSynced': syncedAt.toIso8601String(),
+        },
+        where: 'id = ?',
+        whereArgs: [uploaded.id],
+      );
+      return unchanged;
+    });
+  }
+
+  @override
   Future<List<MedicationLog>> getMedicationLogs(int medicationId) async {
     final db = await database;
     final List<Map<String, dynamic>> maps = await db.query(

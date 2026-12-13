@@ -167,6 +167,53 @@ void main() {
     expect(await adapter.getMedicationLogs(id), hasLength(1));
   });
 
+  test('addStock adds to the stored stock and marks for sync', () async {
+    final id = await adapter.insertMedication(
+      buildMedication().copyWith(needsSync: false),
+    );
+    final changedAt = DateTime(2025, 3, 1, 9);
+    await adapter.recordDose(id, DateTime(2025, 3, 1, 8));
+
+    final returned = await adapter.addStock(id, 5, changedAt);
+
+    final reloaded = (await adapter.getMedication(id))!;
+    expect(returned!.quantity, 24);
+    expect(reloaded.quantity, 24);
+    expect(reloaded.needsSync, isTrue);
+    expect(reloaded.updatedAt, changedAt);
+    expect(await adapter.addStock(id + 1, 5, changedAt), isNull);
+  });
+
+  test('markMedicationSynced marks an unchanged medication', () async {
+    final id = await adapter.insertMedication(buildMedication());
+    final uploaded = (await adapter.getMedication(id))!..remoteId = 'abc';
+    final syncedAt = DateTime(2025, 4, 1);
+
+    expect(await adapter.markMedicationSynced(uploaded, syncedAt), isTrue);
+
+    final reloaded = (await adapter.getMedication(id))!;
+    expect(reloaded.needsSync, isFalse);
+    expect(reloaded.lastSynced, syncedAt);
+    expect(reloaded.remoteId, 'abc');
+  });
+
+  test('markMedicationSynced keeps a later change queued', () async {
+    final id = await adapter.insertMedication(buildMedication());
+    final uploaded = (await adapter.getMedication(id))!..remoteId = 'abc';
+    await adapter.recordDose(id, DateTime(2030, 1, 1));
+
+    expect(
+      await adapter.markMedicationSynced(uploaded, DateTime(2030, 1, 2)),
+      isFalse,
+    );
+
+    final reloaded = (await adapter.getMedication(id))!;
+    expect(reloaded.quantity, 19);
+    expect(reloaded.needsSync, isTrue);
+    expect(reloaded.lastSynced, isNull);
+    expect(reloaded.remoteId, 'abc');
+  });
+
   test('recordDose records nothing for an unknown medication', () async {
     expect(await adapter.recordDose(404, DateTime(2025, 3, 1)), isNull);
     expect(await adapter.getAllLogs(), isEmpty);

@@ -60,10 +60,54 @@ void main() {
     final returned = await helper.addStock(stored, 30);
     final reloaded = (await helper.getMedication(stored.id!))!;
 
-    expect(returned.quantity, 40);
+    expect(returned!.quantity, 40);
     expect(reloaded.quantity, 40);
     expect(reloaded.needsSync, isTrue);
     expect(reloaded.updatedAt.isAfter(DateTime(2025, 1, 1)), isTrue);
     expect(await helper.getMedicationLogs(stored.id!), isEmpty);
+  });
+
+  test('addStock uses the stored stock, not the given snapshot', () async {
+    await helper.recordDose(stored);
+
+    final returned = await helper.addStock(stored, 5);
+
+    expect(returned!.quantity, 14);
+    expect((await helper.getMedication(stored.id!))!.quantity, 14);
+  });
+
+  test('addStock returns null for a medication that is gone', () async {
+    await helper.deleteMedication(stored.id!);
+
+    expect(await helper.addStock(stored, 5), isNull);
+    expect(await helper.getMedications(), isEmpty);
+  });
+
+  test('markMedicationSynced marks an unchanged medication', () async {
+    final syncedAt = DateTime(2025, 4, 1);
+    stored.remoteId = 'abc';
+
+    expect(
+      await helper.markMedicationSynced(stored, syncedAt: syncedAt),
+      isTrue,
+    );
+
+    final reloaded = (await helper.getMedication(stored.id!))!;
+    expect(reloaded.needsSync, isFalse);
+    expect(reloaded.lastSynced, syncedAt);
+    expect(reloaded.remoteId, 'abc');
+  });
+
+  test('markMedicationSynced keeps a later change queued', () async {
+    stored.remoteId = 'abc';
+    await helper.recordDose(stored);
+
+    expect(await helper.markMedicationSynced(stored), isFalse);
+
+    final reloaded = (await helper.getMedication(stored.id!))!;
+    expect(reloaded.quantity, 9);
+    expect(reloaded.needsSync, isTrue);
+    expect(reloaded.lastSynced, isNull);
+    expect(reloaded.remoteId, 'abc');
   });
 }

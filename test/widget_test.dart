@@ -546,7 +546,9 @@ void main() {
       frequency: Frequency.onceDaily,
       reminderTime: DateTime(2025, 1, 1, 8),
     );
-    when(mockDatabaseAdapter.updateMedication(any)).thenAnswer((_) async => 1);
+    when(
+      mockDatabaseAdapter.addStock(any, any, any),
+    ).thenAnswer((_) async => med.copyWith(quantity: 25));
 
     await tester.pumpWidget(createTestWidget(AddStockScreen(medication: med)));
     await tester.pumpAndSettle();
@@ -555,17 +557,13 @@ void main() {
     await tester.tap(find.byType(ElevatedButton));
     await tester.pumpAndSettle();
 
-    verifyNever(mockDatabaseAdapter.updateMedication(any));
+    verifyNever(mockDatabaseAdapter.addStock(any, any, any));
     expect(find.text('Please enter a valid number'), findsOneWidget);
 
     await tester.enterText(find.byType(TextFormField), '20');
     await tester.tap(find.byType(ElevatedButton));
     await tester.pumpAndSettle();
 
-    final updated =
-        verify(mockDatabaseAdapter.updateMedication(captureAny)).captured.single
-            as Medication;
-    expect(updated.quantity, 25);
-    expect(updated.needsSync, isTrue);
+    verify(mockDatabaseAdapter.addStock(3, 20, any)).called(1);
   });
 }

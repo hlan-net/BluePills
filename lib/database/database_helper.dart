@@ -112,14 +112,25 @@ class DatabaseHelper {
     return await _adapter.recordDose(medication.id!, takenAt ?? DateTime.now());
   }
 
-  /// Adds [amount] units to the stock of [medication] and marks it as
-  /// changed. Returns the stored medication.
-  Future<Medication> addStock(Medication medication, int amount) async {
-    final updated = medication
-        .copyWith(quantity: medication.quantity + amount)
-        .markedAsChanged();
-    await _adapter.updateMedication(updated);
-    return updated;
+  /// Adds [amount] units to the stored stock of [medication] and marks it
+  /// as changed. The increase is applied to the quantity that is stored at
+  /// that moment. Returns the stored medication, or null when the
+  /// medication no longer exists.
+  Future<Medication?> addStock(Medication medication, int amount) async {
+    return await _adapter.addStock(medication.id!, amount, DateTime.now());
+  }
+
+  /// Stores the result of uploading [uploaded]: its remote id is kept, and
+  /// it is marked as synced unless the stored record was changed after
+  /// [uploaded] was read. Returns whether it was marked as synced.
+  Future<bool> markMedicationSynced(
+    Medication uploaded, {
+    DateTime? syncedAt,
+  }) async {
+    return await _adapter.markMedicationSynced(
+      uploaded,
+      syncedAt ?? DateTime.now(),
+    );
   }
 
   /// Retrieves all medication logs for a specific medication ID.
