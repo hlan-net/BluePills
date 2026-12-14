@@ -9,7 +9,7 @@ plugins {
 
 android {
     namespace = "net.hlan.bluepills"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37 // Required by flutter_local_notifications 23.0.x (androidx.core 1.19.0)
     ndkVersion = "28.2.13676358"
 
     compileOptions {
