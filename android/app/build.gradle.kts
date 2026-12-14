@@ -12,6 +12,10 @@ android {
     compileSdk = 37 // Required by flutter_local_notifications 23.0.x (androidx.core 1.19.0)
     ndkVersion = "28.2.13676358"
 
+    buildFeatures {
+        resValues = true
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
