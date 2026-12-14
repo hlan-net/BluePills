@@ -109,7 +109,7 @@ All contributions must respect the privacy-first philosophy of BluePills:
 ## 🚀 Development Setup
 
 ### Prerequisites
-- Flutter SDK (3.47 or higher; CI uses 3.47.0, which ships Dart 3.12+)
+- Flutter SDK (3.47 or higher; CI uses 3.47.0, which ships Dart 3.13+)
 - Dart SDK (included with Flutter)
 - Git
 - Your preferred IDE (VS Code, Android Studio, etc.)

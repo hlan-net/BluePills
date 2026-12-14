@@ -70,7 +70,7 @@ flutter run
 
 ### **Option 2: Manual Setup**
 ```bash
-# Prerequisites: Flutter 3.47+ (Dart 3.12+)
+# Prerequisites: Flutter 3.47+ (Dart 3.13+)
 git clone https://github.com/hlan-net/BluePills.git
 cd BluePills
 
