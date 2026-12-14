@@ -6,7 +6,7 @@ This file provides essential instructional context for AI agents working on the 
 
 **BluePills** is a privacy-focused, local-first medication management application built with **Flutter**. It allows users to track medications, set reminders, and optionally synchronize data across devices using the **BlueSky AT Protocol** or **Google Drive**.
 
--   **Main Technologies:** Flutter (3.47+), Dart (3.13+), SQLite (via `sqflite`), AT Protocol, Google Drive API.
+-   **Main Technologies:** Flutter (3.47+), Dart (3.12+), SQLite (via `sqflite`), AT Protocol, Google Drive API.
 -   **Architecture:** Layer-based architecture with models, services, database adapters (mobile/web), and Material Design 3 UI.
 -   **Key Philosophies:** Privacy-first, offline-first, decentralized sync, multi-platform support.
 
