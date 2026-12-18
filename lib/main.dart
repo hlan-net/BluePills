@@ -48,6 +48,7 @@ void main() async {
 
   try {
     await NotificationHelper().init();
+    await NotificationHelper().restoreScheduledReminders();
   } catch (e) {
     debugPrint('Error initializing NotificationHelper: $e');
   }

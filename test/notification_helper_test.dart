@@ -106,4 +106,40 @@ void main() {
       },
     );
   });
+
+  group('restoreScheduledReminders', () {
+    late MockDatabaseAdapter mockAdapter;
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      await ConfigService().init();
+      mockAdapter = MockDatabaseAdapter();
+      DatabaseHelper.instance = DatabaseHelper.withAdapter(mockAdapter);
+      when(mockAdapter.init()).thenAnswer((_) async {});
+      when(mockAdapter.getMedications()).thenAnswer((_) async => []);
+    });
+
+    test('does not read medications when reminders are disabled', () async {
+      await ConfigService().updateNotificationsEnabled(false);
+
+      await expectLater(
+        NotificationHelper().restoreScheduledReminders(),
+        completes,
+      );
+
+      verifyNever(mockAdapter.getMedications());
+    });
+
+    test('reschedules reminders without throwing when the platform channel '
+        'is unavailable', () async {
+      await ConfigService().updateNotificationsEnabled(true);
+
+      await expectLater(
+        NotificationHelper().restoreScheduledReminders(),
+        completes,
+      );
+
+      verify(mockAdapter.getMedications()).called(greaterThanOrEqualTo(1));
+    });
+  });
 }

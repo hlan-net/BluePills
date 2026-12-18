@@ -64,6 +64,11 @@ class NotificationHelper {
   /// Base ID offset for grouped expiration notifications.
   static const int groupedExpirationIdOffset = 3000000;
 
+  /// Notification id that app versions before 1.7.0 used for the settings
+  /// screen's test notification. It was scheduled as a daily repeating
+  /// alarm, so it keeps firing on upgraded installs until it is cancelled.
+  static const int legacyTestNotificationId = 999;
+
   /// Initializes the notification system with platform-specific settings.
   Future<void> init() async {
     tz.initializeTimeZones();
@@ -187,6 +192,31 @@ class NotificationHelper {
       await scheduleMedicationReminder(med);
     }
     await refreshGroupedExpirationNotifications();
+  }
+
+  /// Brings the OS-side schedule in line with the stored medications.
+  ///
+  /// Run at app start. Removes the repeating test notification left behind
+  /// by older versions, then schedules every reminder again so that
+  /// medications which arrived through sync, import or a restored backup,
+  /// and one-off reminders whose dose was never logged, get their alarm
+  /// back. Does not schedule anything while reminders are turned off.
+  Future<void> restoreScheduledReminders() async {
+    try {
+      await _notificationsPlugin.cancel(id: legacyTestNotificationId);
+    } catch (e) {
+      debugPrint('Error cancelling legacy test notification: $e');
+    }
+
+    if (!ConfigService().config.notificationsEnabled) {
+      return;
+    }
+
+    try {
+      await rescheduleAllReminders();
+    } catch (e) {
+      debugPrint('Error restoring scheduled reminders: $e');
+    }
   }
 
   void _onDidReceiveNotificationResponse(NotificationResponse details) {
